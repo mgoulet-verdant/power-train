@@ -1,6 +1,7 @@
 #include <LibPrintf.h>
 
 #include "diag_lvl.h"
+#define DIAG_PREFIX "Main: "
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
@@ -18,13 +19,22 @@ void setup() {
   Serial.begin(115200);
   Serial.println("\r\n\r\n\r\n");
 
-  DIAG_MSG_INFO("Initial simFatPeriodTicks = %u, simEmptyFatTicks = %u\r\n", simFatPeriodTicks, simEmptyFatTicks);
+  DIAG_MSG_INFO("sizeof(uint8_t)  = %d", sizeof(uint8_t));
+  DIAG_MSG_INFO("sizeof(uint16_t) = %d", sizeof(uint16_t));
+  DIAG_MSG_INFO("sizeof(uint32_t) = %d", sizeof(uint32_t));
+  DIAG_MSG_INFO("sizeof(uint64_t) = %d", sizeof(uint64_t));
+  DIAG_MSG_INFO("sizeof(int)      = %d", sizeof(int));
+
+  Ams5600Encoder::instance().begin(2);
+
+
+  DIAG_MSG_INFO("Initial simFatPeriodTicks = %u, simEmptyFatTicks = %u", simFatPeriodTicks, simEmptyFatTicks);
 
   // Run through a bunch of simulated AMS waves; start from the simulated "empty" and run until simulated "full"; 
   // Add another increment to demonstrate overflow
   for (uint16_t fatOnTimeTicks = simEmptyFatTicks; fatOnTimeTicks <= (simFullFatTicks + 100); fatOnTimeTicks += 100) {
-    uint16_t absPositionQ16 = computeAbsPosition(fatOnTimeTicks, simFatPeriodTicks);
-    DIAG_MSG_INFO("%u, %u\r\n", fatOnTimeTicks, absPositionQ16);
+    uint16_t absPositionQ16 = Ams5600Encoder::instance().computeAbsAngle(fatOnTimeTicks, simFatPeriodTicks);
+    DIAG_MSG_INFO("%u, %u", fatOnTimeTicks, absPositionQ16);
   }
   // computeAbsPosition(500, fatPeriodTicks);
   // computeAbsPosition(5300, fatPeriodTicks);
