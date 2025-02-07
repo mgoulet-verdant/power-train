@@ -6,16 +6,15 @@
 class Ams5600Encoder {
 public:
 
-  void begin(uint8_t interruptPin);
+  Ams5600Encoder();
 
-  static Ams5600Encoder& instance();
+  void begin(uint8_t interruptPin);
 
   // Public for testing purposes
   uint16_t computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
 
 private:
 
-  Ams5600Encoder();
 
   static void rawIsrHandler();
 
@@ -34,6 +33,6 @@ private:
   uint16_t _fatOffTimeStartTicks;
 };
 
-uint16_t computeAbsPosition(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
+extern Ams5600Encoder Ams5600;
 
 #endif  // AMS5600_H

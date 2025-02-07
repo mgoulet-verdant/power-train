@@ -23,11 +23,6 @@ Ams5600Encoder::Ams5600Encoder()
     _fatOffTimeStartTicks(0) {
 }
 
-Ams5600Encoder& Ams5600Encoder::instance() {
-  static Ams5600Encoder instance;
-  return instance;
-}
-
 void Ams5600Encoder::begin(uint8_t interruptPin) {
   DIAG_MSG_INFO("Initializing interrupt pin %d", interruptPin);
 
@@ -52,7 +47,7 @@ void Ams5600Encoder::setupTimer1() {
 }
 
 void Ams5600Encoder::rawIsrHandler() {
-  Ams5600Encoder::instance().isrHandler();
+  Ams5600.isrHandler();
 }
 
 void Ams5600Encoder::isrHandler() {
@@ -124,3 +119,5 @@ uint16_t Ams5600Encoder::computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPe
   // Clip the resulting value by 12-bits so it cannot possibly give more than that amount of range
   return (uint16_t)(absPositionAmsQ12 & 0xFFF);
 }
+
+Ams5600Encoder Ams5600;
