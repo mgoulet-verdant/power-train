@@ -19,10 +19,22 @@ void setup() {
   Serial.begin(115200);
   Serial.println("\r\n\r\n\r\n");
 
-  simplePrintf("hello %d\n", -1);
-  simplePrintf("aphid %x\n", 0x12AB);
-  simplePrintf("aphid %X\n", 0xAB);
-  simplePrintf("aphid %X\n", 0x0);
+  simplePrintf("hello %d", 10);
+  // simplePrintf("d, -2:          %d\n", -2);
+  // simplePrintf("x, 0x12AB:      0x%x\n", 0x12AB);
+  // simplePrintf("X, 0xAB:        0x%X\n", 0xAB);
+  // simplePrintf("X, 0x0:         0x%X\n", 0x0);
+  // simplePrintf("lX, 0x1234ABCD: 0x%lX\n", 0x1234ABCD);
+  // simplePrintf("d, 65536:       %d\n", 65536);
+  // simplePrintf("ld, 65536:      %ld\n", 65536);
+  // simplePrintf("u, 65536:       %u\n", 65536);
+  // simplePrintf("lu, 65536:      %lu\n", 65536);
+  // simplePrintf("d, 65537:       %d\n", 65537);
+  // simplePrintf("ld, 65537:      %ld\n", 65537);
+  // simplePrintf("u, 65537:       %u\n", 65537);
+  // simplePrintf("lu, 65537:      %lu\n", 65537);
+  // simplePrintf("badpercent%");
+
   return;
 
   DIAG_MSG_INFO("sizeof(uint8_t)  = %d", sizeof(uint8_t));
