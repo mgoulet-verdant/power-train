@@ -1,19 +1,18 @@
 #include "simple_printf.h"
-
-#include <stdarg.h>
-
-#include <HardwareSerial.h>
-#include <LibPrintf.h>
-
-size_t printHex(uint16_t hex, bool lower = true);
-
-size_t printHex(uint32_t hex, bool lower = true, size_t numBytes = sizeof(uint32_t));
+#include <stdarg.h> // For va_args
+#include <HardwareSerial.h> // For direct serial outputting
 
 size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, size_t& padCount);
-
 bool isFmtSpec(char fmtChar);
-
 bool isPadding(char fmtChar, size_t& padCount);
+size_t printHex(uint16_t hex, bool lower = true);
+size_t printHex(uint32_t hex, bool lower = true, size_t numBytes = sizeof(uint32_t));
+
+#ifndef SIMPLE_PRINTF_NO_PAD
+size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar);
+size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar);
+size_t printPaddingPrefix(size_t padWidth, char padChar);
+#endif
 
 int simplePrintf(const char* fmt, ...) {
   int printedChars = 0;
@@ -26,9 +25,7 @@ int simplePrintf(const char* fmt, ...) {
     char padChar = 0;
     size_t padCount = 0;
     size_t fmtSize = isFmt(currChar, isLong, fmtSpec, padChar, padCount);
-    printf("fmtSize=%d, currChar=%c (%d), isLong=%d, fmtSpec=%c (%d), padChar=%c (%d), padCount=%d\n", fmtSize, *currChar, (uint16_t)*currChar, isLong, fmtSpec, (uint16_t)fmtSpec, padChar, (uint16_t)padChar, padCount);
-    printf("currChar=%c\n", *currChar);
-    
+
     if (fmtSize == 0) {
       printedChars += Serial.write((char)*currChar);
       currChar++;
@@ -41,32 +38,51 @@ int simplePrintf(const char* fmt, ...) {
       switch (fmtSpec) {
         case 'u':
           {
-            //printf("Got u\n");
             uint16_t u = va_arg(args, uint16_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+            printedChars += printDecimalPadding((uint32_t)u, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
             printedChars += Serial.print(u);
             break;
           }
         case 'd':
           {
-            //printf("Got d\n");
             int16_t d = va_arg(args, int16_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+            printedChars += printDecimalPadding((int32_t)d, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
             printedChars += Serial.print(d);
             break;
           }
         case 'x':
           {
-            //printf("Got x\n");
             uint16_t x = va_arg(args, uint16_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+            printedChars += printHexPadding((uint32_t)x, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
             printedChars += printHex(x);
             //printedChars += Serial.print(x, 16);
             break;
           }
         case 'X':
           {
-            //printf("Got X\n");
             uint16_t x = va_arg(args, uint16_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+            printedChars += printHexPadding((uint32_t)x, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
             printedChars += printHex(x, false);
-            //printedChars += Serial.print(x, 16);
+            break;
+          }
+        case 's':
+          {
+            const char* str = va_arg(args, const char*);
+            Serial.print(str);
+            break;
+          }
+        case 'c':
+          {
+            const char c = va_arg(args, int16_t); // Char is really 2 bytes
+            Serial.print(c);
             break;
           }
       }
@@ -77,41 +93,47 @@ int simplePrintf(const char* fmt, ...) {
     switch (fmtSpec) {
       case 'u':
         {
-          //printf("Got lu\n");
           uint32_t u = va_arg(args, uint32_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+          printedChars += printDecimalPadding(u, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
           printedChars += Serial.print(u);
           break;
         }
       case 'd':
         {
-          //printf("Got ld\n");
           int32_t d = va_arg(args, int32_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+          printedChars += printDecimalPadding(d, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
           printedChars += Serial.print(d);
           break;
         }
       case 'x':
         {
-          //printf("Got lx\n");
           uint32_t x = va_arg(args, uint32_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+          printedChars += printHexPadding(x, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
           printedChars += printHex(x);
           break;
         }
       case 'X':
         {
-          //printf("Got lX\n");
           uint32_t x = va_arg(args, uint32_t);
+#ifndef SIMPLE_PRINTF_NO_PAD
+          printedChars += printHexPadding(x, padCount, padChar);
+#endif  // SIMPLE_PRINTF_NO_PAD
           printedChars += printHex(x, false);
           break;
         }
     }
   }
-  //printf("Returning printedChars=%d\n", printedChars);
   va_end(args);
   return printedChars;
 }
 
 size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, size_t& padCount) {
-  printf("isFmt: currChar=%c\n", *currChar);
   if (*currChar != '%') {
     return 0U;
   }
@@ -126,7 +148,7 @@ size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, s
     fmtSpec = fmtChar1;
     padChar = 0;
     padCount = 0;
-    return 2U; // For '%' + '<spec>'
+    return 2U;  // For '%' + '<spec>'
   }
 
   if (fmtChar1 == 'l' && isFmtSpec(fmtChar2)) {
@@ -134,7 +156,7 @@ size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, s
     fmtSpec = fmtChar2;
     padChar = 0;
     padCount = 0;
-    return 3U; // For '%' + 'l' + '<spec>'
+    return 3U;  // For '%' + 'l' + '<spec>'
   }
 
   if (fmtChar1 == 0 || fmtChar2 == 0 || fmtChar3 == 0) {
@@ -146,13 +168,13 @@ size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, s
     if (isFmtSpec(fmtChar3)) {
       isLong = false;
       fmtSpec = fmtChar3;
-      return 4U; // For '%' + 'pad' + '<padCount>' + '<spec>'
+      return 4U;  // For '%' + 'pad' + '<padCount>' + '<spec>'
     }
 
     if (fmtChar3 == 'l' && isFmtSpec(fmtChar4)) {
       isLong = true;
       fmtSpec = fmtChar4;
-      return 5U; // For '%' + 'pad' + '<padCount>' + 'l' + '<spec>'
+      return 5U;  // For '%' + 'pad' + '<padCount>' + 'l' + '<spec>'
     }
   }
   return 0U;
@@ -164,6 +186,8 @@ bool isFmtSpec(char fmtChar) {
     case 'u':
     case 'x':
     case 'X':
+    case 's':
+    case 'c':
       return true;
   }
   return false;
@@ -174,9 +198,72 @@ bool isPadding(char fmtChar, size_t& padCount) {
     padCount = fmtChar - '0';
     return true;
   }
-  // TODO: Support A-F or a-f
+
+  if (fmtChar >= 'A' && fmtChar <= 'F') {
+    padCount = fmtChar - 'A' + 10;
+    return true;
+  }
+
+  if (fmtChar >= 'a' && fmtChar <= 'f') {
+    padCount = fmtChar - 'a' + 10;
+    return true;
+  }
   return false;
 }
+
+#ifndef SIMPLE_PRINTF_NO_PAD
+size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar) {
+  bool isNegative = dec32 < 0;
+  const int32_t dec32Magnitude = isNegative ? dec32 * -1L : dec32;
+  const size_t magnitudeWidth =
+    dec32Magnitude >= 1000000000 ? 10 : dec32Magnitude >= 100000000 ? 9
+                                      : dec32Magnitude >= 10000000  ? 8
+                                      : dec32Magnitude >= 1000000   ? 7
+                                      : dec32Magnitude >= 100000    ? 6
+                                      : dec32Magnitude >= 10000     ? 5
+                                      : dec32Magnitude >= 1000      ? 4
+                                      : dec32Magnitude >= 100       ? 3
+                                      : dec32Magnitude >= 10        ? 2
+                                                                    : 1;
+  const size_t decWidth = isNegative ? magnitudeWidth + 1 : magnitudeWidth;
+  const size_t padWidth = decWidth > padCount ? 0 : padCount - decWidth;
+  return printPaddingPrefix(padWidth, padChar);
+}
+
+size_t printDecimalPadding(uint32_t valU32, size_t padCount, char padChar) {
+  const size_t decWidth =
+    valU32 >= 1000000000UL ? 10 : valU32 >= 100000000UL ? 9
+                                : valU32 >= 10000000UL  ? 8
+                                : valU32 >= 1000000UL   ? 7
+                                : valU32 >= 100000UL    ? 6
+                                : valU32 >= 10000UL     ? 5
+                                : valU32 >= 1000UL      ? 4
+                                : valU32 >= 100UL       ? 3
+                                : valU32 >= 10UL        ? 2
+                                                        : 1;
+  const size_t padWidth = decWidth > padCount ? 0 : padCount - decWidth;
+  return printPaddingPrefix(padWidth, padChar);
+}
+
+size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar) {
+  const size_t hexWidth =
+    valU32 >= 0x10000000UL ? 8 : valU32 >= 0x1000000UL ? 7
+                               : valU32 >= 0x100000UL  ? 6
+                               : valU32 >= 0x10000UL   ? 5
+                               : valU32 >= 0x1000UL    ? 4
+                               : valU32 >= 0x100UL     ? 3
+                               : valU32 >= 0x10UL      ? 2
+                                                       : 1;
+  const size_t padWidth = hexWidth > padCount ? 0 : padCount - hexWidth;
+  return printPaddingPrefix(padWidth, padChar);
+}
+
+size_t printPaddingPrefix(size_t padWidth, char padChar) {
+  for (int i = 0; i < padWidth; i++) {
+    Serial.print(padChar);
+  }
+}
+#endif  // SIMPLE_PRINTF_NO_PAD
 
 size_t printHex(uint16_t hex, bool lower) {
   return printHex((uint32_t)hex, lower, sizeof(uint16_t));
@@ -185,10 +272,8 @@ size_t printHex(uint16_t hex, bool lower) {
 size_t printHex(uint32_t hex, bool lower, size_t numBytes) {
   size_t printedChars = 0;
   bool gotNonZero = false;
-  //printf("hex=%lx, numBytes=%d\n", hex, numBytes);
   for (int nibble = (numBytes * 2) - 1; nibble >= 0; nibble--) {
     uint8_t nibbleVal = (hex & (uint32_t)(0xFUL << (nibble * 4))) >> (nibble * 4);
-    //printf("nibble=%d, nibbleVal=%x\n", nibble, nibbleVal);
     if (nibbleVal == 0) {
       if (!gotNonZero && nibble > 0) {
         continue;
