@@ -24,7 +24,7 @@ Ams5600Encoder::Ams5600Encoder()
 }
 
 void Ams5600Encoder::begin(uint8_t interruptPin) {
-  DIAG_MSG_INFO("Initializing interrupt pin %d", interruptPin);
+  DIAG_INFO("Initializing interrupt pin %d", interruptPin);
 
   _interruptPin = interruptPin;
 
@@ -106,15 +106,15 @@ uint16_t Ams5600Encoder::computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPe
   // Bring back down to Q0 to produce a pure AMS position in 12-bits.
   const uint32_t absPositionAmsQ12 = (((trueOnTimeTicksQ5 * 4095U) / truePeriodTicks) + (1 << 4)) >> 5;
 
-  DIAG_MSG_DBG2("****************************************");
-  DIAG_MSG_DBG2("Angle for %u/%u ", fatOnTimeTicks, fatPeriodTicks);
-  DIAG_MSG_DBG2("****************************************");
-  DIAG_MSG_DBG2("pulseFactorQ17     = %lu", pulseFactorQ17);
-  DIAG_MSG_DBG2("truePeriodTicksQ17 = %lu", truePeriodTicksQ17);
-  DIAG_MSG_DBG2("truePeriodTicks    = %lu", truePeriodTicks);
-  DIAG_MSG_DBG2("fatTicks           = %lu", fatTicks);
-  DIAG_MSG_DBG2("onTimeTicks        = %lu", trueOnTimeTicks);
-  DIAG_MSG_DBG2("absPositionAmsQ12  = %lu", absPositionAmsQ12);
+  DIAG_DEBUG2("****************************************");
+  DIAG_DEBUG2("Angle for %u/%u ", fatOnTimeTicks, fatPeriodTicks);
+  DIAG_DEBUG2("****************************************");
+  DIAG_DEBUG2("pulseFactorQ17     = %lu", pulseFactorQ17);
+  DIAG_DEBUG2("truePeriodTicksQ17 = %lu", truePeriodTicksQ17);
+  DIAG_DEBUG2("truePeriodTicks    = %lu", truePeriodTicks);
+  DIAG_DEBUG2("fatTicks           = %lu", fatTicks);
+  DIAG_DEBUG2("onTimeTicks        = %lu", trueOnTimeTicks);
+  DIAG_DEBUG2("absPositionAmsQ12  = %lu", absPositionAmsQ12);
 
   // Clip the resulting value by 12-bits so it cannot possibly give more than that amount of range
   return (uint16_t)(absPositionAmsQ12 & 0xFFF);
