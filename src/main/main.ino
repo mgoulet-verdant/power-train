@@ -15,28 +15,45 @@
 // Comment this out to disable the heartbeat message
 #define NO_HEARTBEAT
 
-#define HEARTBEAT_TICKS CONTROLLER_TIMER_MS_TO_TICKS(1000)
+#define HEARTBEAT_TICKS MS_TO_TICKS(1000)
 
 uint16_t myFastTicks = 0;
 uint16_t mySlowTicks = 0;
 uint16_t heartbeatCount = 0;
 uint16_t heartbeatTimer = 0;
 
+#define IN1 6
+#define IN2 7
+#define ENA 5
+#define STANDBY 4
+
 Bell bell(13, true);
 
 void myFastHandler() {
   myFastTicks++;
+  // TODO: Invoke the current-loop PI controller
 }
 
 void mySlowHandler() {
   mySlowTicks++;
+  // TODO: Invoke the position-loop PI controller
 }
 
 void setup() {
   Comms.begin(115200);
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
-  bell.begin(100, 400);
+  bell.begin(1000, 500);
+
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(ENA, OUTPUT);
+  pinMode(STANDBY, OUTPUT);
+
+  digitalWrite(IN1, 0);
+  digitalWrite(IN2, 0);
+  digitalWrite(ENA, 0);
+  digitalWrite(STANDBY, 1);
 
 #ifndef NO_HEARTBEAT
   DIAG_INFO("Running heartbeat every %d ticks", HEARTBEAT_TICKS);
@@ -86,5 +103,20 @@ void trainCommsOnSpareCtrl2(uint8_t value) {
 }
 
 void trainCommsOnSpeedCommand(uint8_t speed) {
-  DIAG_INFO("TODO: set speed %d", speed);
+  uint8_t pwmValue = speed << 4;
+  DIAG_INFO("Setting speed to 0x%X", pwmValue);
+  analogWrite(ENA, pwmValue);
+}
+
+void trainCommsOnDirection(uint8_t directionRvs) {
+  DIAG_INFO("Direction reverse: %d", directionRvs);
+  if (directionRvs == 0) {
+    // Forward
+    digitalWrite(IN1, 0);
+    digitalWrite(IN2, 1);
+  } else {
+    // Reverse
+    digitalWrite(IN1, 1);
+    digitalWrite(IN2, 0);
+  }
 }

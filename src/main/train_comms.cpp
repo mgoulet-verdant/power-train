@@ -38,6 +38,7 @@ void TrainComms::update() {
     checkChangedSpareCtrl1(changed);
     checkChangedSpareCtrl2(changed);
     checkChangedSpeed(changed);
+    checkChangedDirection(changed);
   }
 
   // Store the current command as the last command value so a change can be detected again
@@ -83,9 +84,20 @@ void TrainComms::checkChangedSpareCtrl2(TrainComms::Command_t changed) {
 }
 
 void TrainComms::checkChangedSpeed(TrainComms::Command_t changed) {
-  if (changed.bits.speed) { 
+  if (changed.bits.speed) {
     DIAG_INFO("Speed: %d", _command.bits.speed);
     trainCommsOnSpeedCommand(_command.bits.speed);
+  }
+}
+
+void TrainComms::checkChangedDirection(TrainComms::Command_t changed) {
+  if (changed.bits.directionRvs) {
+    if (_command.bits.directionRvs) {
+      DIAG_INFO("Reverse");
+    } else {
+      DIAG_INFO("Forward");
+    }
+    trainCommsOnDirection(_command.bits.directionRvs);
   }
 }
 
@@ -97,6 +109,7 @@ void trainCommsOnDeactivateTrain() {}
 void trainCommsOnSpareCtrl1(uint8_t value) {}
 void trainCommsOnSpareCtrl2(uint8_t value) {}
 void trainCommsOnSpeedCommand(uint8_t speed) {}
+void trainCommsOnDirection(uint8_t direction) {}
 
 // Define a single instance
 TrainComms Comms;
