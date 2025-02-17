@@ -3,8 +3,10 @@
 
 #include <Arduino.h>
 
-#define CONTROLLER_TIMER_FAST_FREQ 20000U;
-#define CONTROLLER_TIMER_SLOW_FREQ 2000U;
+#define CONTROLLER_TIMER_FAST_FREQ 20000U
+#define CONTROLLER_TIMER_SLOW_FREQ 2000U
+
+#define MS_TO_TICKS(ms) ((ms) * (CONTROLLER_TIMER_SLOW_FREQ / 1000U))
 
 
 typedef void (*ControllerTimerHandler_t)();
@@ -17,11 +19,29 @@ public:
 
   void begin(ControllerTimerHandler_t fastHandler, ControllerTimerHandler_t slowHandler);
 
-  void handler(void);
+  inline uint16_t ticks() {
+    noInterrupts();
+    uint16_t copySlowTicks = _slowTicks;
+    interrupts();
+    return copySlowTicks;
+  }
+
+  bool schedule(uint16_t& timer, uint16_t delayTicks);
+
+  void wait(uint16_t& timer, uint16_t delayTicks);
+
+  void initTimer(uint16_t& timer, uint16_t delayTicks);
 
   bool slowTriggered();
 
+  void handler();
+
+  bool isExpired(uint16_t nextTicks);
+
   uint8_t _currFastTicks;
+  uint32_t _fastHandlerRequest;
+  uint32_t _fastHandlerResponse;
+  uint16_t _slowTicks;
 
 
   ControllerTimerHandler_t _fastHandler;

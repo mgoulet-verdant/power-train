@@ -1,83 +1,90 @@
 #include <LibPrintf.h>
 #include "simple_printf.h"
 #include "diag_lvl.h"
+
+#include "train_comms.h"
+#include "ams5600.h"
+#include "controller_timer.h"
+#include "bell.h"
+
 #define DIAG_PREFIX "Main: "
 //#define DIAG_NO_AUTO_NEWLINE
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
-#include "ams5600.h"
-#include "controller_timer.h"
+// Comment this out to disable the heartbeat message
+#define NO_HEARTBEAT
 
-// Simulate the "fat" pulse from AMS. The initial "empty" pulse for the value 0 is computed by scaling the
-// fat on-time by the ratio of 4095/4153 to factor out the two 128-bit "fat" edges. Divide by 2 to get the
-// width of the "fat" on the starting edge.
-const uint16_t simFatPeriodTicks = 17000U;
-const uint16_t simEmptyFatTicks = 500;  // (simFatPeriodTicks - (simFatPeriodTicks * 4095 / 4351)) / 2
-const uint16_t simFullFatTicks = simFatPeriodTicks - simEmptyFatTicks;
+#define HEARTBEAT_TICKS CONTROLLER_TIMER_MS_TO_TICKS(1000)
 
+uint16_t myFastTicks = 0;
+uint16_t mySlowTicks = 0;
+uint16_t heartbeatCount = 0;
+uint16_t heartbeatTimer = 0;
 
-uint32_t myPrevFastTick = 0;
-uint32_t myFastTick = 0;
+Bell bell(13, true);
 
 void myFastHandler() {
-  myFastTick++;
+  myFastTicks++;
+}
+
+void mySlowHandler() {
+  mySlowTicks++;
 }
 
 void setup() {
-  Serial.begin(115200);
+  Comms.begin(115200);
   Ams5600.begin(2);
-  CtrlTimer.begin(20000, myFastHandler, 2000, myFastHandler);
+  CtrlTimer.begin(myFastHandler, mySlowHandler);
+  bell.begin(100, 400);
+
+#ifndef NO_HEARTBEAT
+  DIAG_INFO("Running heartbeat every %d ticks", HEARTBEAT_TICKS);
+#endif // NO_HEARTBEAT
 }
 
-uint8_t commandByte = 0;
-bool activateBell = false;
-bool bellDing = false;
-bool lastActivateBell = false;
-int32_t lastBellChangeMs = 0;
-
 void loop() {
+  Comms.update();
+  bell.update();
+#ifndef NO_HEARTBEAT
+  heartbeat();
+#endif // NO_HEARTBEAT
+}
 
-  int32_t nowMs = (int32_t)millis();
-  //Serial.println(nowMs);
-
-  if (Serial.available()) {  // Change this to use SoftwareSerial
-    uint8_t incomingByte = Serial.read();
-    if (incomingByte != '\r' && incomingByte != '\n') {  // This is just so I can use the keyboard to simulate your R4
-      commandByte = incomingByte;
-      DIAG_INFO("Updated commandByte to %d", commandByte);
-    }
+#ifndef NO_HEARTBEAT
+void heartbeat() {
+  if (CtrlTimer.schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
+    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks, mySlowTicks);
+    heartbeatCount++;
   }
+}
+#endif // NO_HEARTBEAT
 
-  if ((commandByte & 0x1) > 0) {  // Bit 0 means turn the bell on
-    activateBell = true;
-    if (activateBell != lastActivateBell) {
-      DIAG_INFO("Activating bell");
-    }
-  } else {
-    activateBell = false;
-    if (activateBell != lastActivateBell) {
-      DIAG_INFO("Deactivating bell");
-    }
-  }
-  lastActivateBell = activateBell;
 
-  if (activateBell) {
-    if ((nowMs - lastBellChangeMs) > 500) {
-      if (bellDing) {
-        DIAG_INFO("Ding off: %ld -> %ld", myFastTick, (myFastTick - myPrevFastTick));
-      } else {
-        DIAG_INFO("Ding on: %ld -> %ld", myFastTick, (myFastTick - myPrevFastTick));
-      }
-      myPrevFastTick = myFastTick;
-      bellDing = !bellDing;
-      lastBellChangeMs = nowMs;
-    }
-  } else {
-    lastBellChangeMs = nowMs;  // Keep the last-bell-changed timer in sync with "now" so that next time it goes on, the first pulse is full
-    bellDing = false;
-  }
+void trainCommsOnActivateBell() {
+  bell.activate();
+}
 
-  // Allow main loop to run at approx 100 Hz
-  delay(10);
+void trainCommsOnDeactivateBell() {
+  bell.deactivate();
+}
+
+void trainCommsOnActivateTrain() {
+  DIAG_INFO("TODO: Activate train");
+}
+
+void trainCommsOnDeactivateTrain() {
+  DIAG_INFO("TODO: Deactivate train");
+}
+
+void trainCommsOnSpareCtrl1(uint8_t value) {
+  DIAG_INFO("TODO: Spare control 1: %d", value);
+}
+
+void trainCommsOnSpareCtrl2(uint8_t value) {
+  DIAG_INFO("TODO: Spare control 2: %d", value);
+}
+
+void trainCommsOnSpeedCommand(uint8_t speed) {
+  DIAG_INFO("TODO: set speed %d", speed);
 }

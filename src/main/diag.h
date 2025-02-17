@@ -12,8 +12,10 @@
 #define DIAG_PREFIX ""
 #endif // DIAG_PREFIX
 
+
 #ifndef DIAG_LVL
-#define DIAG_LVL DIAG_LVL_INVO
+//#define DIAG_LVL DIAG_LVL_INVO
+#error "No DIAG_LVL defined"
 #endif  // DIAG_LVL
 
 #if DIAG_LVL == DIAG_LVL_NONE
@@ -59,5 +61,7 @@
 #else
 #define DIAG_DEBUG2(fmt, ...)
 #endif  // DIAG_LVL >= DBG2
+
+
 
 #endif  // DIAG_H
