@@ -1,15 +1,7 @@
 #ifndef TRAIN_COMMS_H
 #define TRAIN_COMMS_H
 
-// Declare weak-linked functions that can be overridden by other modules
-void trainCommsOnActivateBell() __attribute__((weak));
-void trainCommsOnDeactivateBell() __attribute__((weak));
-void trainCommsOnActivateTrain() __attribute__((weak));
-void trainCommsOnDeactivateTrain() __attribute__((weak));
-void trainCommsOnSpareCtrl1(uint8_t value) __attribute__((weak));
-void trainCommsOnSpareCtrl2(uint8_t value) __attribute__((weak));
-void trainCommsOnSpeedCommand(uint8_t speed) __attribute__((weak));
-void trainCommsOnDirection(uint8_t direction) __attribute__((weak));
+#include <CRC8.h>
 
 class TrainComms {
 public:
@@ -18,32 +10,76 @@ public:
 
   void update();
 
-  inline uint8_t getCommand();
+  enum Direction {
+    Forward = 0,
+    Reverse = 1
+  };
+
+  typedef union {
+    uint16_t value16;
+    struct {
+      uint8_t activateTrain : 1;
+      uint8_t activateBell : 1;
+      uint8_t activateHeadlight : 1;
+      uint8_t triggerFrontCoupler : 1;
+      uint8_t triggerRearCoupler : 1;
+      uint8_t directionReverse : 1;
+      uint8_t spareCtrl1 : 1;
+      uint8_t spareCtrl2 : 1;
+      uint8_t speed : 4;
+      uint8_t acceleration : 4;
+    } bits;
+  } Command_t;
+
+  typedef union {
+    uint8_t bytes[sizeof(uint32_t) / sizeof(uint8_t)];
+    uint32_t value32;
+    struct {
+      uint8_t header : 8;
+      uint16_t commandValue16 : 16;
+      uint8_t crc8 : 8;
+    } fields;
+  } Payload_t;
+
+  inline Command_t getCommand();
 
 private:
 
-  typedef union Command_t {
-    uint8_t value;
-    struct {
-      uint8_t activateBell : 1;
-      uint8_t activateTrain : 1;
-      uint8_t spareCtrl1 : 1;
-      uint8_t spareCtrl2 : 1;
-      uint8_t speed : 3;
-      uint8_t directionRvs : 1;
-    } bits;
-  };
+  const uint8_t MaxBytes = sizeof(Payload_t);
+  const uint8_t HeaderByte = 0xEB;
+
+  bool isAssembledDataValid();
+  void processAssembledData();
 
   void checkChangedActivateBell(Command_t changed);
   void checkChangedActivateTrain(Command_t changed);
+  void checkChangedActivateCouplers(Command_t changed);
+  void checkChangedActivateHeadlight(Command_t changed);
   void checkChangedSpareCtrl1(Command_t changed);
   void checkChangedSpareCtrl2(Command_t changed);
-  void checkChangedSpeed(Command_t changed);
-  void checkChangedDirection(Command_t changed);
+  void checkChangedSpeedAccel(Command_t changed);
 
+  uint8_t _currByte;
+  Payload_t _assembled;
   Command_t _command;
   Command_t _lastCommand;
+  CRC8 _crc8;
 };
+
+// Declare weak-linked functions that can be overridden by other modules
+void trainCommsOnActivateBell() __attribute__((weak));
+void trainCommsOnDeactivateBell() __attribute__((weak));
+void trainCommsOnActivateTrain() __attribute__((weak));
+void trainCommsOnDeactivateTrain() __attribute__((weak));
+void trainCommsOnActivateHeadlight() __attribute__((weak));
+void trainCommsOnDeactivateHeadlight() __attribute__((weak));
+void trainCommsOnTriggerFrontCoupler() __attribute__((weak));
+void trainCommsOnTriggerRearCoupler() __attribute__((weak));
+void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) __attribute__((weak));
+void trainCommsOnSpareCtrl1(uint8_t value) __attribute__((weak));
+void trainCommsOnSpareCtrl2(uint8_t value) __attribute__((weak));
+
+
 
 extern TrainComms Comms;
 
