@@ -1,10 +1,10 @@
 #ifndef DIAG_H
 #define DIAG_H
 
-//#include <LibPRINTF.h> // LibPRINTF has all the stuff, but it's much bigger
+//#include <LibPrintf.h> // LibPrintf has all the stuff, but it's much bigger
 
-#include "simple_PRINTF.h"
-#define PRINTF simplePrintf // Set to 'PRINTF' if you want to use LibPRINTF
+#include "simple_printf.h"
+#define PRINTF simplePrintf // Set to 'printf' if you want to use LibPrintf
 #define PRINTSTR simplePrint
 
 #include "diag_lvl.h"
