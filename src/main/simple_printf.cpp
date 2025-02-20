@@ -14,6 +14,10 @@ size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar);
 size_t printPaddingPrefix(size_t padWidth, char padChar);
 #endif
 
+int simplePrint(const char* str) {
+  return Serial.print(str);
+}
+
 int simplePrintf(const char* fmt, ...) {
   int printedChars = 0;
   va_list args;

@@ -45,4 +45,6 @@
  */
  int simplePrintf(const char* fmt, ...);
 
+ int simplePrint(const char* str);
+
 #endif // SIMPLE_PRINTF

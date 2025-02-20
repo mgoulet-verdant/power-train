@@ -42,7 +42,7 @@ void setup() {
   Comms.begin(115200);
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
-  bell.begin(1000, 500);
+  bell.begin(100, 400);
 
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
