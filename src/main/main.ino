@@ -5,6 +5,7 @@
 #include "ams5600.h"
 #include "controller_timer.h"
 #include "bell.h"
+#include "trajectory.h"
 
 #define DIAG_PREFIX "Main: "
 //#define DIAG_NO_AUTO_NEWLINE
@@ -43,6 +44,9 @@ void setup() {
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
   bell.begin(100, 400);
+
+  Trajectory t;
+  t.update();
 
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);

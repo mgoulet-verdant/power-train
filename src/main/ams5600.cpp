@@ -53,6 +53,7 @@ void Ams5600Encoder::rawIsrHandler() {
 void Ams5600Encoder::isrHandler() {
   // Get the current timestamp ASAP
   uint16_t nowTicks = TCNT1;
+  uint16_t nowTicsUs = micros();
 
   // Sample the pin so we can tell if it is a rising or falling edge
   int pinState = digitalRead(_interruptPin);
