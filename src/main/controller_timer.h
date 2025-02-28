@@ -6,6 +6,16 @@
 #define CONTROLLER_TIMER_TARGET_FAST_FREQ 10240U
 #define CONTROLLER_TIMER_TARGET_SLOW_FREQ 1024U
 
+// The theoretical number of base ticks (running at 2 MHz) per every 10240 Hz
+#define CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK 195.3125
+
+// The actual number of base ticks (running at 2 MHz) per every 10240 Hz, on account of truncation
+#define CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK 195.0
+
+// Uses the compiler to make an error factor in any Q-size
+#define CONTROLLER_TIMER_ERROR_FACTOR(Q) \
+  ((CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK - CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) / CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) * (1UL << Q);
+
 #define MS_TO_TICKS(ms) ((ms) * (CONTROLLER_TIMER_TARGET_SLOW_FREQ / 1000U))
 
 

@@ -13,6 +13,14 @@
 #define DIAG_PREFIX ""
 #endif // DIAG_PREFIX
 
+// By default, uses the "F" macro to reinterpret strings in program memory (flash) into special "PGM" pointers
+// simplePrintf can process these or direct in-memory strings. It is recommended to leave this alone. If 
+// in-memory messages are needed, define DIAG_RAM before including diag.h
+#ifndef DIAG_RAM
+#define DIAG_FLASH F
+#else
+#define DIAG_FLASH
+#endif
 
 #ifndef DIAG_LVL
 //#define DIAG_LVL DIAG_LVL_INVO
@@ -34,37 +42,37 @@
 // the `fmt`
 
 #ifndef DIAG_NO_AUTO_NEWLINE
-#define DIAG_AUTO_NEWLINE ; PRINTSTR("\n")
+#define DIAG_AUTO_NEWLINE "\n"
 #else
 #define DIAG_AUTO_NEWLINE
 #endif // DIAG_NO_AUTO_NEWLINE
 
 #if DIAG_LVL >= DIAG_LVL_ERR
-#define DIAG_ERROR(fmt, ...) PRINTSTR(DIAG_PREFIX); PRINTF(fmt, ##__VA_ARGS__) DIAG_AUTO_NEWLINE
+#define DIAG_ERROR(fmt, ...) PRINTF(DIAG_FLASH(DIAG_PREFIX fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
 #else
 #define DIAG_ERROR(fmt, ...)
 #endif  // DIAG_LVL >= ERR
 
 #if DIAG_LVL >= DIAG_LVL_WARN
-#define DIAG_WARNING(fmt, ...) PRINTSTR(DIAG_PREFIX); PRINTF(fmt, ##__VA_ARGS__) DIAG_AUTO_NEWLINE
+#define DIAG_WARNING(fmt, ...) PRINTF(DIAG_FLASH(DIAG_PREFIX fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
 #else
 #define DIAG_WARNING(fmt, ...)
 #endif  // DIAG_LVL >= WARN
 
 #if DIAG_LVL >= DIAG_LVL_INFO
-#define DIAG_INFO(fmt, ...) PRINTSTR(DIAG_PREFIX); PRINTF(fmt, ##__VA_ARGS__) DIAG_AUTO_NEWLINE
+#define DIAG_INFO(fmt, ...) PRINTF(DIAG_FLASH(DIAG_PREFIX fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
 #else
 #define DIAG_INFO(fmt, ...)
 #endif  // DIAG_LVL >= INFO
 
 #if DIAG_LVL >= DIAG_LVL_DBG
-#define DIAG_DEBUG(fmt, ...) PRINTSTR(DIAG_PREFIX); PRINTF(fmt, ##__VA_ARGS__) DIAG_AUTO_NEWLINE
+#define DIAG_DEBUG(fmt, ...) PRINTF(DIAG_FLASH(DIAG_PREFIX fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
 #else
 #define DIAG_DEBUG(fmt, ...)
 #endif  // DIAG_LVL >= DBG
 
 #if DIAG_LVL >= DIAG_LVL_DBG2
-#define DIAG_DEBUG2(fmt, ...) PRINTSTR(DIAG_PREFIX); PRINTF(fmt, ##__VA_ARGS__) DIAG_AUTO_NEWLINE
+#define DIAG_DEBUG2(fmt, ...) PRINTF(DIAG_FLASH(DIAG_PREFIX fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
 #else
 #define DIAG_DEBUG2(fmt, ...)
 #endif  // DIAG_LVL >= DBG2

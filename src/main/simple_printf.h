@@ -1,6 +1,9 @@
 #ifndef SIMPLE_PRINTF_H
 #define SIMPLE_PRINTF_H
 
+#include <WString.h>
+#include <stdarg.h>
+
 // Optionally disable padding - Saves >600 bytes on Nano
 //#define SIMPLE_PRINTF_NO_PAD
 
@@ -43,8 +46,10 @@
  * tokens need to carefully align with the actual parameters you pass in. Use of the `diag` interface allows
  * you to disable all printouts for production code, which decreases the risk of bugs.
  */
- int simplePrintf(const char* fmt, ...);
+int simplePrintf(const char* fmt, ...);
+int simplePrintf(const __FlashStringHelper* ffmt, ...);
 
- int simplePrint(const char* str);
+int simplePrint(const char* str);
+int simplePrint(const __FlashStringHelper* fstr);
 
-#endif // SIMPLE_PRINTF
+#endif  // SIMPLE_PRINTF

@@ -40,13 +40,23 @@ void mySlowHandler() {
 }
 
 void setup() {
+
   Comms.begin(115200);
+
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
   bell.begin(100, 400);
 
   Trajectory t;
+  t.setTargetSpeed(2047);
+  for (long i = 0; i < 1024L * 60; i++) {
   t.update();
+    if ((i % 1000) == 0) {
+      DIAG_INFO("i: ");
+    }
+  }
+  DIAG_INFO("positionQ4          = %ld", t.getPosition());
+  DIAG_INFO("correctedPositionQ4 = %ld", t.getCorrectedPosition());
 
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);

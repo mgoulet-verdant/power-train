@@ -4,13 +4,25 @@ public:
 
   void update();
 
-  void setSpeed(uint16_t speedRpsQ4);
+  void setTargetSpeed(int16_t speedRpsQ4);
 
   void setAccel(uint16_t accelRps2Q0);
 
-  int16_t getPosition();
+  inline int32_t getPosition() {
+    return _positionQ4;
+  }
+
+  inline int32_t getCorrectedPosition() {
+    return _correctedPositionQ4;
+  }
 
 private:
+
+  int32_t _targetSpeedQ4;
+
+  int32_t _remainderErrorSpeedQ32 = 0;
+  int32_t _positionQ4 = 0;
+  int32_t _correctedPositionQ4 = 0;
 
   /**
    * Absolute position of the motor in Q4 rotations. 
@@ -25,5 +37,4 @@ private:
    * Conclusion: The train can run for nearly 500 miles before the counter overflows. At 2 mph, this would run for over a week.
    */
   int32_t currPositionRotQ4;
-
 };

@@ -1,7 +1,10 @@
+#include <avr/pgmspace.h>
 #include "simple_printf.h"
-#include <stdarg.h> // For va_args
-#include <HardwareSerial.h> // For direct serial outputting
+#include <stdarg.h>          // For va_args
+#include <HardwareSerial.h>  // For direct serial outputting
 
+size_t copyFString(const __FlashStringHelper* ffmt, char* buf, size_t bufLen);
+int simplePrintfInternal(const char* fmt, va_list args);
 size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, size_t& padCount);
 bool isFmtSpec(char fmtChar);
 bool isPadding(char fmtChar, size_t& padCount);
@@ -18,10 +21,28 @@ int simplePrint(const char* str) {
   return Serial.print(str);
 }
 
+int simplePrint(const __FlashStringHelper* fstr) {
+  return Serial.print(fstr);
+}
+
 int simplePrintf(const char* fmt, ...) {
-  int printedChars = 0;
   va_list args;
   va_start(args, fmt);
+  simplePrintfInternal(fmt, args);
+  va_end(args);
+}
+
+int simplePrintf(const __FlashStringHelper* ffmt, ...) {
+  char fmt[128];
+  copyFString(ffmt, fmt, sizeof(fmt));
+  va_list args;
+  va_start(args, ffmt);
+  simplePrintfInternal(fmt, args);
+  va_end(args);
+}
+
+int simplePrintfInternal(const char* fmt, va_list args) {
+  int printedChars = 0;
   const char* currChar = fmt;
   while (*currChar != 0) {
     bool isLong = false;
@@ -85,7 +106,7 @@ int simplePrintf(const char* fmt, ...) {
           }
         case 'c':
           {
-            const char c = va_arg(args, int16_t); // Char is really 2 bytes
+            const char c = va_arg(args, int16_t);  // Char is really 2 bytes
             Serial.print(c);
             break;
           }
@@ -137,6 +158,7 @@ int simplePrintf(const char* fmt, ...) {
   return printedChars;
 }
 
+
 size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, size_t& padCount) {
   if (*currChar != '%') {
     return 0U;
@@ -182,6 +204,17 @@ size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, s
     }
   }
   return 0U;
+}
+
+size_t copyFString(const __FlashStringHelper* ffmt, char* buf, size_t bufLen) {
+  buf[bufLen - 1] = 0;
+  PGM_P p = reinterpret_cast<PGM_P>(ffmt);
+  size_t n = 0;
+  uint8_t c;
+  do {
+    c = pgm_read_byte(p++);
+    buf[n++] = c;
+  } while (c != 0 && n < (bufLen - 1));
 }
 
 bool isFmtSpec(char fmtChar) {

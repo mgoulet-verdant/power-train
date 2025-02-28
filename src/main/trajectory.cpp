@@ -3,72 +3,60 @@
 #define DIAG_LVL DIAG_LVL_INFO
 #define DIAG_PREFIX "Trajectory: "
 #include "diag.h"
+#include "simple_printf.h"
+#include "controller_timer.h"
 
 #include "trajectory.h"
 
-Trajectory::Trajectory() {}
+// Because the ControllerTimer uses a 1024 Hz tick rate, which cannot be accomplished exactly, there is an inherent error
+// rate in the system. The error factor is 0.0016, which has an inverse of 625, which affords 9 bits of resolution. This means the error can be represented in a
+// 32 bit number using a Q28 precision and have 12 bits free to hold a Q12 speed value (28-9=19 => 19+12=31 => max Q-value for a signed number)
+const int32_t errorFactorQ28 = CONTROLLER_TIMER_ERROR_FACTOR(28);
 
-void Trajectory::update() {
 
-  // Error factor is 0.0016, which has an inverse of 625, which affords 9 bits of resolution. This means the error can be represented in a
-  // 32 bit number using a Q41 precision (32+9) or Q40 when accounting for the sign-bit.
-  //
-  // Speed is signed Q8.4 (12 bits), which has a max value of 127.9375 (or -128.0), which yields a maximum speed error of 3.2752 Q4 bits. Accounting
-  // for accumulated rounding error of Q4 (0.0625), this is 0.2672, which is greater than 0.25 (Q2), but less than 0.5 (Q1),
-  // which means the accumulated error (in position) can never exceed the range of a signed Q31 value.
-
-  const int32_t errorFactorQ28 = ((195.0 - 195.3125) / 195.3125) * (1UL << 28);
+Trajectory::Trajectory()
+  : _targetSpeedQ4(0),
+    _remainderErrorSpeedQ32(0),
+    _positionQ4(0),
+    _correctedPositionQ4(0) {
   DIAG_INFO("errorFactorQ28=%ld", errorFactorQ28);
-
-  const int16_t targetSpeedQ4 = 0x7FF;
-
-  int32_t remainderErrorSpeedQ32 = 0;
-  int32_t accumSpeedQ4 = 0;
-  int32_t accumCorrectedSpeedQ4 = 0;
-
-  for (long i = 0; i < 1024L * 60L; i++) {
-
-
-
-    const int32_t errorSpeedQ32 = targetSpeedQ4 * errorFactorQ28;
-    DIAG_DEBUG("%d: errorSpeedQ32          = % Bld", i, errorSpeedQ32);
-    remainderErrorSpeedQ32 += errorSpeedQ32;
-    DIAG_DEBUG("%d: remainderErrorSpeedQ32 = % Bld", i, remainderErrorSpeedQ32);
-
-    const int32_t q4bitQ32 = (0.0625 * (1UL << 28)) * (1UL << 4);
-    DIAG_DEBUG("%d: q4bitQ32               = % Bld", i, q4bitQ32);
-    const int32_t errorSpeedQ4 = remainderErrorSpeedQ32 / q4bitQ32; // Q4 bit in Q32 is effectively Q28; Q32/Q28=Q4
-    DIAG_DEBUG("%d: errorSpeedQ4           = % Bld", i, errorSpeedQ4);
-
-    remainderErrorSpeedQ32 -= (errorSpeedQ4 * q4bitQ32); // Q4 bit in Q32 is effectively Q28; Q4*Q28=Q32
-    DIAG_DEBUG("%d: remainderErrorSpeedQ32 = % Bld", i, remainderErrorSpeedQ32);
-
-    const int32_t correctedTargetSpeedQ4 = targetSpeedQ4 + errorSpeedQ4;
-    DIAG_DEBUG("%d: correctedTargetSpeedQ4 = % Bld\n", i, correctedTargetSpeedQ4);
-
-    accumSpeedQ4 += targetSpeedQ4;
-    accumCorrectedSpeedQ4 += correctedTargetSpeedQ4;
-    if ((i % 1000) == 0) {
-      DIAG_INFO("%ld", i);
-    }
-  }
-
-  DIAG_INFO("accumSpeedQ4          = %ld", accumSpeedQ4);
-  DIAG_INFO("accumCorrectedSpeedQ4 = %ld", accumCorrectedSpeedQ4);
-
-
-
-  // Time is 2048 ticks/sec
-  //_positionRotQ15 += speedRpsQ4;
 }
 
-// void Trajectory::setSpeed(int16_t speedRpsQ4) {
-//   _speedRpsQ7p4 = speedRpsQp4;
-// }
+void Trajectory::setTargetSpeed(int16_t targetSpeedQ4) {
+  _targetSpeedQ4 = (int32_t)targetSpeedQ4;
+  DIAG_INFO("Set target speed to %d", targetSpeedQ4);
+}
 
-// void Trajectory::setAccel(int16_t accelRpsPsQ0) {
-//   _speedRpsQ7p4 = speedRpsQp4;
-// }
-// int16_t Trajectory::getPosition() {
+void Trajectory::update() {
+  // Compute the immediate error in speed; maxing out the resolution
+  const int32_t errorSpeedQ32 = _targetSpeedQ4 * errorFactorQ28;
 
-// }
+  // Accumulate this error to any exising remainder from the previous run
+  _remainderErrorSpeedQ32 += errorSpeedQ32;
+
+  // Error will cause small changes to the speed value, which is Q4; compute the size of a single Q4 bit in Q32
+  const int32_t q4bitQ32 = (0.0625 * (1UL << 28)) * (1UL << 4);
+
+  // The error in the speed is the current error remainder divided by the size of a Q4 bit
+  const int32_t errorSpeedQ4 = _remainderErrorSpeedQ32 / q4bitQ32;
+
+  // Subtract the truncated speed error from the remainder to avoid losing small amounts of error. This will be
+  // accounted for in subsequent runs.
+  _remainderErrorSpeedQ32 -= (errorSpeedQ4 * q4bitQ32);
+
+  // Compute the corrected target speed by adding the error to the given target; this will provide a more accurate
+  // speed value, which when accumulated will provide a more accurate total position over a given expected period of time.
+  const int32_t correctedTargetSpeedQ4 = _targetSpeedQ4 + errorSpeedQ4;
+
+  // Accumulate the speed into position; keep the uncorrected values for diagnostic purposes
+  _positionQ4 += _targetSpeedQ4;
+  _correctedPositionQ4 += correctedTargetSpeedQ4;
+
+  DIAG_DEBUG("errorSpeedQ32          = % Bld", errorSpeedQ32);
+  DIAG_DEBUG("q4bitQ32               = % Bld", q4bitQ32);
+  DIAG_DEBUG("errorSpeedQ4           = % Bld", errorSpeedQ4);
+  DIAG_DEBUG("remainderErrorSpeedQ32 = % Bld", _remainderErrorSpeedQ32);
+  DIAG_DEBUG("correctedTargetSpeedQ4 = % Bld", correctedTargetSpeedQ4);
+  DIAG_DEBUG("accumSpeedQ4           = % Bld", _accumSpeedQ4);
+  DIAG_DEBUG("accumCorrectedSpeedQ4  = % Bld", _accumCorrectedSpeedQ4);
+}
