@@ -11,7 +11,7 @@
 // Because the ControllerTimer uses a 1024 Hz tick rate, which cannot be accomplished exactly, there is an inherent error
 // rate in the system. The error factor is 0.0016, which has an inverse of 625, which affords 9 bits of resolution. This means the error can be represented in a
 // 32 bit number using a Q28 precision and have 12 bits free to hold a Q12 speed value (28-9=19 => 19+12=31 => max Q-value for a signed number)
-const int32_t errorFactorQ28 = CONTROLLER_TIMER_ERROR_FACTOR(28);
+const int32_t ErrorFactorQ28 = CONTROLLER_TIMER_ERROR_FACTOR(28);
 
 
 Trajectory::Trajectory()
@@ -19,17 +19,29 @@ Trajectory::Trajectory()
     _remainderErrorSpeedQ32(0),
     _positionQ4(0),
     _correctedPositionQ4(0) {
-  DIAG_INFO("errorFactorQ28=%ld", errorFactorQ28);
+  DIAG_INFO("errorFactorQ28=%ld", ErrorFactorQ28);
 }
 
 void Trajectory::setTargetSpeed(int16_t targetSpeedQ4) {
-  _targetSpeedQ4 = (int32_t)targetSpeedQ4;
+  _targetSpeedQ4 = targetSpeedQ4;
   DIAG_INFO("Set target speed to %d", targetSpeedQ4);
+}
+
+void Trajectory::setAccel(uint16_t accelQ0) {
+  _accelQ0 = accelQ0;
+}
+
+void Trajectory::reset() {
+  _targetSpeedQ4 = 0;
+  _accelQ0 = 0U;
+  _positionQ4 = 0L;
+  _correctedPositionQ4 = 0L
+  _remainderErrorSpeedQ32 = 0L;
 }
 
 void Trajectory::update() {
   // Compute the immediate error in speed; maxing out the resolution
-  const int32_t errorSpeedQ32 = _targetSpeedQ4 * errorFactorQ28;
+  const int32_t errorSpeedQ32 = ((int32_t)_targetSpeedQ4) * ErrorFactorQ28;
 
   // Accumulate this error to any exising remainder from the previous run
   _remainderErrorSpeedQ32 += errorSpeedQ32;

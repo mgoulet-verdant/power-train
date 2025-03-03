@@ -4,9 +4,11 @@ public:
 
   void update();
 
-  void setTargetSpeed(int16_t speedRpsQ4);
+  void setTargetSpeed(int16_t targetSpeedQ4);
 
-  void setAccel(uint16_t accelRps2Q0);
+  void setAccel(uint16_t accelQ0);
+
+  void reset();
 
   inline int32_t getPosition() {
     return _positionQ4;
@@ -18,7 +20,8 @@ public:
 
 private:
 
-  int32_t _targetSpeedQ4;
+  int16_t _targetSpeedQ4;
+  uint16_t _accelQ0;
 
   int32_t _remainderErrorSpeedQ32 = 0;
   int32_t _positionQ4 = 0;

@@ -28,6 +28,7 @@ uint16_t heartbeatTimer = 0;
 #define STANDBY 4
 
 Bell bell(13, true);
+Trajectory trajectory;
 
 void myFastHandler() {
   myFastTicks++;
