@@ -4,31 +4,133 @@
 #include <HardwareSerial.h>  // For direct serial outputting
 
 size_t copyFString(const __FlashStringHelper* ffmt, char* buf, size_t bufLen);
-int simplePrintfInternal(const char* fmt, va_list args);
+int simplePrintfInternal(const char* fmt, bool doBuffer, va_list args);
 size_t isFmt(const char* currChar, bool& isLong, char& fmtSpec, char& padChar, size_t& padCount);
 bool isFmtSpec(char fmtChar);
 bool isPadding(char fmtChar, size_t& padCount);
-size_t printHex(uint16_t hex, bool lower = true);
-size_t printHex(uint32_t hex, bool lower = true, size_t numBytes = sizeof(uint32_t));
+size_t printHex(uint16_t hex, bool doBuffer, bool lower = true);
+size_t printHex(uint32_t hex, bool doBuffer, bool lower = true, size_t numBytes = sizeof(uint32_t));
 
 #ifndef SIMPLE_PRINTF_NO_PAD
-size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar);
-size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar);
-size_t printPaddingPrefix(size_t padWidth, char padChar);
+size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar, bool doBuffer);
+size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar, bool doBuffer);
+size_t printPaddingPrefix(size_t padWidth, char padChar, bool doBuffer);
 #endif
 
+class BufferableStream : public Stream {
+public:
+  BufferableStream();
+
+  size_t read(char* buf, size_t bufSize);
+
+  virtual size_t write(uint8_t);
+  virtual int available();
+  virtual int read();
+  virtual int peek();
+
+private:
+  int available(size_t head, size_t tail);
+
+  static const size_t BufferSize = 256;
+  static const size_t BufferCapacity = BufferSize - 1;
+  char _buffer[BufferSize];
+  uint8_t _head;
+  uint8_t _tail;
+};
+
+BufferableStream::BufferableStream()
+  : _head(1),
+    _tail(0){};
+
+size_t BufferableStream::read(char* buf, size_t bufSize) {
+  size_t head = _head;
+  size_t tail = _tail;
+
+  // Compute the first chunk size; when head is bigger than tail, there is only one chunk from the tail to the head.
+  // When the head less than or equal to the tail, it means there is a wrap-around. So the first chunk is from the
+  // tail to the end of the buffer.
+  size_t firstChunkSize = head > tail ? head - tail - 1 : BufferSize - tail;
+  size_t firstChunkMax = firstChunkSize <= bufSize ? firstChunkSize : bufSize;
+  memcpy(buf, _buffer + tail, firstChunkMax);
+  tail += firstChunkMax;
+
+  if (firstChunkMax < bufSize) {
+    size_t remaining = bufSize - firstChunkMax;
+    size_t secondChunkSize = head < tail ? head : 0U;
+    size_t secondChunkMax = secondChunkSize > remaining ? remaining : secondChunkSize;
+    memcpy(buf + firstChunkMax, _buffer, secondChunkMax);
+    tail += secondChunkMax;
+    return firstChunkMax + secondChunkMax;
+  }
+
+  return firstChunkMax;
+}
+
+
+size_t BufferableStream::write(uint8_t b) {
+  if (available() < BufferCapacity) {
+    Serial.print("BufferableStream::write: head=");
+    Serial.print(_head);
+    Serial.print(", b=");
+    Serial.println(b);
+    _buffer[_head++] = b;
+  }
+}
+
+int BufferableStream::available() {
+  return available(_head, _tail);
+}
+
+int BufferableStream::available(size_t head, size_t tail) {
+  if (head > tail) {
+    return BufferSize - head + tail - 1;
+  }
+  return tail - head;
+}
+
+int BufferableStream::read() {
+  if (available() > 0) {
+    return _buffer[_tail++];
+  }
+}
+
+int BufferableStream::peek() {
+  return Serial.peek();
+}
+
+BufferableStream g_bufferableStream;
+
+size_t simplePrintReadBuf(char* buf, size_t bufSize) {
+  return g_bufferableStream.read(buf, bufSize);
+}
+
 int simplePrint(const char* str) {
+  Serial.print("simplePrint (str): ");
+  Serial.println(str);
   return Serial.print(str);
 }
 
 int simplePrint(const __FlashStringHelper* fstr) {
+  Serial.print("simplePrint (flash): ");
+  Serial.println(fstr);
   return Serial.print(fstr);
 }
+
+int simplePrintfBuf(const char* str) {
+  return g_bufferableStream.print(str);
+}
+
+int simplePrintfBuf(const __FlashStringHelper* fstr) {
+  return g_bufferableStream.print(fstr);
+}
+
+const bool DoBuffer = true;
+const bool DoNotBuffer = false;
 
 int simplePrintf(const char* fmt, ...) {
   va_list args;
   va_start(args, fmt);
-  simplePrintfInternal(fmt, args);
+  simplePrintfInternal(fmt, DoNotBuffer, args);
   va_end(args);
 }
 
@@ -37,11 +139,32 @@ int simplePrintf(const __FlashStringHelper* ffmt, ...) {
   copyFString(ffmt, fmt, sizeof(fmt));
   va_list args;
   va_start(args, ffmt);
-  simplePrintfInternal(fmt, args);
+  simplePrintfInternal(fmt, DoNotBuffer, args);
   va_end(args);
 }
 
-int simplePrintfInternal(const char* fmt, va_list args) {
+int simplePrintfBuf(const char* fmt, ...) {
+  va_list args;
+  va_start(args, fmt);
+  simplePrintfInternal(fmt, DoBuffer, args);
+  va_end(args);
+}
+
+int simplePrintfBuf(const __FlashStringHelper* ffmt, ...) {
+  char fmt[128];
+  copyFString(ffmt, fmt, sizeof(fmt));
+  va_list args;
+  va_start(args, ffmt);
+  simplePrintfInternal(fmt, DoBuffer, args);
+  va_end(args);
+}
+
+int simplePrintfInternal(const char* fmt, bool doBuffer, va_list args) {
+  // Serial.print("simplePrintfInternal: doBuffer=");
+  // Serial.print(doBuffer);
+  // Serial.print(", fmt=");
+  // Serial.println(fmt);
+  
   int printedChars = 0;
   const char* currChar = fmt;
   while (*currChar != 0) {
@@ -52,7 +175,7 @@ int simplePrintfInternal(const char* fmt, va_list args) {
     size_t fmtSize = isFmt(currChar, isLong, fmtSpec, padChar, padCount);
 
     if (fmtSize == 0) {
-      printedChars += Serial.write((char)*currChar);
+      printedChars += doBuffer ? g_bufferableStream.write((char)*currChar) : Serial.write((char)*currChar);
       currChar++;
       continue;
     }
@@ -65,49 +188,51 @@ int simplePrintfInternal(const char* fmt, va_list args) {
           {
             uint16_t u = va_arg(args, uint16_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-            printedChars += printDecimalPadding((uint32_t)u, padCount, padChar);
+            printedChars += printDecimalPadding((uint32_t)u, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-            printedChars += Serial.print(u);
+            printedChars += doBuffer ? g_bufferableStream.print(u) : Serial.print(u);
             break;
           }
         case 'd':
           {
             int16_t d = va_arg(args, int16_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-            printedChars += printDecimalPadding((int32_t)d, padCount, padChar);
+            printedChars += printDecimalPadding((int32_t)d, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-            printedChars += Serial.print(d);
+            printedChars += doBuffer ? g_bufferableStream.print(d) : Serial.print(d);
             break;
           }
         case 'x':
           {
             uint16_t x = va_arg(args, uint16_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-            printedChars += printHexPadding((uint32_t)x, padCount, padChar);
+            printedChars += printHexPadding((uint32_t)x, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-            printedChars += printHex(x);
-            //printedChars += Serial.print(x, 16);
+            printedChars += printHex(x, doBuffer);
+            //printedChars += g_ovStream.print(x, 16);
             break;
           }
         case 'X':
           {
             uint16_t x = va_arg(args, uint16_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-            printedChars += printHexPadding((uint32_t)x, padCount, padChar);
+            printedChars += printHexPadding((uint32_t)x, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-            printedChars += printHex(x, false);
+            printedChars += printHex(x, doBuffer, false);
             break;
           }
         case 's':
           {
             const char* str = va_arg(args, const char*);
-            Serial.print(str);
+            // Serial.print("Got string format arg: ");
+            // Serial.println(str);
+            // printedChars += doBuffer ? g_bufferableStream.print(str) : Serial.print(str);
             break;
           }
         case 'c':
           {
             const char c = va_arg(args, int16_t);  // Char is really 2 bytes
-            Serial.print(c);
+            printedChars += doBuffer ? g_bufferableStream.print(c) : Serial.print(c);
             break;
           }
       }
@@ -120,36 +245,36 @@ int simplePrintfInternal(const char* fmt, va_list args) {
         {
           uint32_t u = va_arg(args, uint32_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-          printedChars += printDecimalPadding(u, padCount, padChar);
+          printedChars += printDecimalPadding(u, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-          printedChars += Serial.print(u);
+          printedChars += doBuffer ? g_bufferableStream.print(u) : Serial.print(u);
           break;
         }
       case 'd':
         {
           int32_t d = va_arg(args, int32_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-          printedChars += printDecimalPadding(d, padCount, padChar);
+          printedChars += printDecimalPadding(d, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-          printedChars += Serial.print(d);
+          printedChars += doBuffer ? g_bufferableStream.print(d) : Serial.print(d);
           break;
         }
       case 'x':
         {
           uint32_t x = va_arg(args, uint32_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-          printedChars += printHexPadding(x, padCount, padChar);
+          printedChars += printHexPadding(x, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-          printedChars += printHex(x);
+          printedChars += printHex(x, doBuffer);
           break;
         }
       case 'X':
         {
           uint32_t x = va_arg(args, uint32_t);
 #ifndef SIMPLE_PRINTF_NO_PAD
-          printedChars += printHexPadding(x, padCount, padChar);
+          printedChars += printHexPadding(x, padCount, padChar, doBuffer);
 #endif  // SIMPLE_PRINTF_NO_PAD
-          printedChars += printHex(x, false);
+          printedChars += printHex(x, doBuffer, false);
           break;
         }
     }
@@ -249,7 +374,7 @@ bool isPadding(char fmtChar, size_t& padCount) {
 }
 
 #ifndef SIMPLE_PRINTF_NO_PAD
-size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar) {
+size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar, bool doBuffer) {
   bool isNegative = dec32 < 0;
   const int32_t dec32Magnitude = isNegative ? dec32 * -1L : dec32;
   const size_t magnitudeWidth =
@@ -264,10 +389,10 @@ size_t printDecimalPadding(int32_t dec32, size_t padCount, char padChar) {
                                                                     : 1;
   const size_t decWidth = isNegative ? magnitudeWidth + 1 : magnitudeWidth;
   const size_t padWidth = decWidth > padCount ? 0 : padCount - decWidth;
-  return printPaddingPrefix(padWidth, padChar);
+  return printPaddingPrefix(padWidth, padChar, doBuffer);
 }
 
-size_t printDecimalPadding(uint32_t valU32, size_t padCount, char padChar) {
+size_t printDecimalPadding(uint32_t valU32, size_t padCount, char padChar, bool doBuffer) {
   const size_t decWidth =
     valU32 >= 1000000000UL ? 10 : valU32 >= 100000000UL ? 9
                                 : valU32 >= 10000000UL  ? 8
@@ -279,10 +404,10 @@ size_t printDecimalPadding(uint32_t valU32, size_t padCount, char padChar) {
                                 : valU32 >= 10UL        ? 2
                                                         : 1;
   const size_t padWidth = decWidth > padCount ? 0 : padCount - decWidth;
-  return printPaddingPrefix(padWidth, padChar);
+  return printPaddingPrefix(padWidth, padChar, doBuffer);
 }
 
-size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar) {
+size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar, bool doBuffer) {
   const size_t hexWidth =
     valU32 >= 0x10000000UL ? 8 : valU32 >= 0x1000000UL ? 7
                                : valU32 >= 0x100000UL  ? 6
@@ -292,21 +417,22 @@ size_t printHexPadding(uint32_t valU32, size_t padCount, char padChar) {
                                : valU32 >= 0x10UL      ? 2
                                                        : 1;
   const size_t padWidth = hexWidth > padCount ? 0 : padCount - hexWidth;
-  return printPaddingPrefix(padWidth, padChar);
+  return printPaddingPrefix(padWidth, padChar, doBuffer);
 }
 
-size_t printPaddingPrefix(size_t padWidth, char padChar) {
+size_t printPaddingPrefix(size_t padWidth, char padChar, bool doBuffer) {
+  size_t printedChars = 0;
   for (int i = 0; i < padWidth; i++) {
-    Serial.print(padChar);
+    printedChars += doBuffer ? g_bufferableStream.print(padChar) : Serial.print(padChar);
   }
 }
 #endif  // SIMPLE_PRINTF_NO_PAD
 
-size_t printHex(uint16_t hex, bool lower) {
-  return printHex((uint32_t)hex, lower, sizeof(uint16_t));
+size_t printHex(uint16_t hex, bool doBuffer, bool lower) {
+  return printHex((uint32_t)hex, doBuffer, lower, sizeof(uint16_t));
 }
 
-size_t printHex(uint32_t hex, bool lower, size_t numBytes) {
+size_t printHex(uint32_t hex, bool doBuffer, bool lower, size_t numBytes) {
   size_t printedChars = 0;
   bool gotNonZero = false;
   for (int nibble = (numBytes * 2) - 1; nibble >= 0; nibble--) {
@@ -318,11 +444,8 @@ size_t printHex(uint32_t hex, bool lower, size_t numBytes) {
     }
     gotNonZero = true;
     char baseHex = lower ? 'a' : 'A';
-    if (nibbleVal < 10) {
-      printedChars += Serial.print((char)('0' + nibbleVal));
-    } else {
-      printedChars += Serial.print((char)(baseHex + (nibbleVal - 10)));
-    }
+    char c = nibbleVal < 10 ? (char)('0' + nibbleVal) : (char)(baseHex + (nibbleVal - 10));
+    printedChars += doBuffer ? g_bufferableStream.print(c) : Serial.print(c);
   }
   return printedChars;
 }

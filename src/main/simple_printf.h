@@ -49,7 +49,17 @@
 int simplePrintf(const char* fmt, ...);
 int simplePrintf(const __FlashStringHelper* ffmt, ...);
 
+int simplePrintfBuf(const char* fmt, ...);
+int simplePrintfBuf(const __FlashStringHelper* ffmt, ...);
+
 int simplePrint(const char* str);
 int simplePrint(const __FlashStringHelper* fstr);
+
+int simplePrintBuf(const char* str);
+int simplePrintBuf(const __FlashStringHelper* fstr);
+
+size_t simplePrintReadBuf(char* buf, size_t bufSize);
+
+
 
 #endif  // SIMPLE_PRINTF

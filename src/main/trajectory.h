@@ -1,3 +1,8 @@
+#ifndef TRAJECTORY_H
+#define TRAJECTORY_H
+
+#include <Arduino.h>
+
 class Trajectory {
 public:
   Trajectory();
@@ -41,3 +46,5 @@ private:
    */
   int32_t currPositionRotQ4;
 };
+
+#endif // TRAJECTORY_H

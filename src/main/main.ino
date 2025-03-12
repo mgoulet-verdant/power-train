@@ -6,6 +6,7 @@
 #include "controller_timer.h"
 #include "bell.h"
 #include "trajectory.h"
+#include "engine_controller.h"
 
 #define DIAG_PREFIX "Main: "
 //#define DIAG_NO_AUTO_NEWLINE
@@ -29,6 +30,11 @@ uint16_t heartbeatTimer = 0;
 
 Bell bell(13, true);
 Trajectory trajectory;
+EngineController engineController;
+
+int16_t g_targetSpeedQ8p4 = 0;
+uint16_t g_targetAccelQ0 = 0;
+int8_t g_targetDirection = 1;
 
 void myFastHandler() {
   myFastTicks++;
@@ -37,6 +43,7 @@ void myFastHandler() {
 
 void mySlowHandler() {
   mySlowTicks++;
+  //engineController.update();
   // TODO: Invoke the position-loop PI controller
 }
 
@@ -44,20 +51,38 @@ void setup() {
 
   Comms.begin(115200);
 
+  simplePrintf("hello\n");
+  simplePrintf("hello1: %x\n", 0x1234);
+  char buf[8];
+  size_t readAmount;
+  simplePrintfBuf("AAAABBBB"); //CCCCDDDDEEEEFFFFGGGGHHHH");
+  int i = 0;
+  do
+  {
+    readAmount = simplePrintReadBuf(buf, sizeof(buf));
+    simplePrintf("%d: readAmount=%d, buf=[%s]\n", i, readAmount, buf);
+    for (size_t j = 0; j < readAmount; j++) {
+      simplePrintf("buf[%d]=%d (%c)\n", j, buf[j], buf[j]);
+    }
+    while(1);
+    delay(100);
+  }
+  while (readAmount > 0);
+
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
   bell.begin(100, 400);
 
-  Trajectory t;
-  t.setTargetSpeed(2047);
-  for (long i = 0; i < 1024L * 60; i++) {
-  t.update();
-    if ((i % 1000) == 0) {
-      DIAG_INFO("i: ");
-    }
-  }
-  DIAG_INFO("positionQ4          = %ld", t.getPosition());
-  DIAG_INFO("correctedPositionQ4 = %ld", t.getCorrectedPosition());
+  // Trajectory t;
+  // t.setTargetSpeed(2047);
+  // for (long i = 0; i < 1024L * 60; i++) {
+  // t.update();
+  //   if ((i % 1000) == 0) {
+  //     DIAG_INFO("i: ");
+  //   }
+  // }
+  // DIAG_INFO("positionQ4          = %ld", t.getPosition());
+  // DIAG_INFO("correctedPositionQ4 = %ld", t.getCorrectedPosition());
 
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
@@ -69,9 +94,12 @@ void setup() {
   digitalWrite(ENA, 0);
   digitalWrite(STANDBY, 1);
 
+  
+
+
 #ifndef NO_HEARTBEAT
   DIAG_INFO("Running heartbeat every %d ticks", HEARTBEAT_TICKS);
-#endif // NO_HEARTBEAT
+#endif  // NO_HEARTBEAT
 }
 
 void loop() {
@@ -79,7 +107,7 @@ void loop() {
   bell.update();
 #ifndef NO_HEARTBEAT
   heartbeat();
-#endif // NO_HEARTBEAT
+#endif  // NO_HEARTBEAT
 }
 
 #ifndef NO_HEARTBEAT
@@ -89,7 +117,7 @@ void heartbeat() {
     heartbeatCount++;
   }
 }
-#endif // NO_HEARTBEAT
+#endif  // NO_HEARTBEAT
 
 
 void trainCommsOnActivateBell() {
@@ -101,11 +129,13 @@ void trainCommsOnDeactivateBell() {
 }
 
 void trainCommsOnActivateTrain() {
-  DIAG_INFO("TODO: Activate train");
+  DIAG_INFO("Activating train");
+  engineController.requestEnable(g_targetSpeedQ8p4, g_targetAccelQ0);
 }
 
 void trainCommsOnDeactivateTrain() {
-  DIAG_INFO("TODO: Deactivate train");
+  DIAG_INFO("Deactivate train");
+  engineController.requestDisable();
 }
 
 void trainCommsOnSpareCtrl1(uint8_t value) {
@@ -116,10 +146,26 @@ void trainCommsOnSpareCtrl2(uint8_t value) {
   DIAG_INFO("TODO: Spare control 2: %d", value);
 }
 
-void trainCommsOnSpeedCommand(uint8_t speed) {
-  uint8_t pwmValue = speed << 4;
-  DIAG_INFO("Setting speed to 0x%X", pwmValue);
-  analogWrite(ENA, pwmValue);
+/**
+ * Converts speed to speedRpsQ8p4. Commanded speed is in the range 0-15, along with a separate direction 
+ * command. This amounts to a signed Q-neg8, meaning every bit in the command is really 8 bits of signed speed.
+ * The speed is normalized so that 15 maps to 16, and 0 maps to 1. Therefore, the only way to go at a speed of
+ * 0 is to turn the controller off, or put it in a "hold" mode.
+ */
+void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) {
+  g_targetDirection = direction == TrainComms::Direction::Forward ? 1 : -1;
+  
+  // Normalize the input speed in the range 0-15 to a Q7.4 such that the value 0 represents 0.9377 (0x00F)
+  // an the value 15 represents 127.9375 (0x7FF). This allows room for one more bit to make it signed, hence Q8.4.
+  int16_t speedMagnitudeQ8p4 = ((((int16_t)speed) + 1) << 7) - 1;
+  g_targetSpeedQ8p4 = speedMagnitudeQ8p4 * g_targetDirection;
+  
+  DIAG_INFO("g_targetSpeedQ8p4=%x (from %x), g_targetAccelQ0=%x (from %x), g_targetDirection=%d", 
+    g_targetSpeedQ8p4, 
+    speed,
+    g_targetAccelQ0,
+    accel,
+    g_targetDirection);
 }
 
 void trainCommsOnDirection(uint8_t directionRvs) {

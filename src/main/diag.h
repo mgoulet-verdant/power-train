@@ -35,6 +35,8 @@
 #define DIAG_DEBUG2()
 #endif
 
+#define STR(x) #x
+
 // NOTE: string literal concatenation in the avr-gcc, e.g. `"longstring1" "string2"` => `"longstring1string2"` works, but it
 // requires 1 byte of global RAM per literal string character on the left hand side. In the example above, "longstring1" 
 // takes up 11 characters, and so gcc will allocate 11 bytes of global RAM to perform the concatenation at runtime. This 

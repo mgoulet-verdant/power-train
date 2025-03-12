@@ -35,7 +35,7 @@ void Trajectory::reset() {
   _targetSpeedQ4 = 0;
   _accelQ0 = 0U;
   _positionQ4 = 0L;
-  _correctedPositionQ4 = 0L
+  _correctedPositionQ4 = 0L;
   _remainderErrorSpeedQ32 = 0L;
 }
 

@@ -16,7 +16,7 @@ TrainComms::TrainComms()
 void TrainComms::begin(uint32_t baud) {
   Serial.begin(baud);
   //DIAG_INFO("Initializing train communications at %ld baud", baud);
-  simplePrintf(F("Initializing train communications at %x baud \n"), 0x1234);
+  //simplePrintf(F("Initializing train communications at %x baud \n"), 0x1234);
 }
 
 void TrainComms::update() {
