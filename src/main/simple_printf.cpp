@@ -39,8 +39,14 @@ private:
 };
 
 BufferableStream::BufferableStream()
-  : _head(1),
-    _tail(0){};
+  : _head(255),
+    _tail(255) {
+  for (int i = 0; i < 8; i++) {
+    for (int j = 0; j < 32; j++) {
+      _buffer[i * 32 + j] = 'A' + j;
+    }
+  }
+};
 
 size_t BufferableStream::read(char* buf, size_t bufSize) {
   size_t head = _head;
@@ -49,30 +55,32 @@ size_t BufferableStream::read(char* buf, size_t bufSize) {
   // Compute the first chunk size; when head is bigger than tail, there is only one chunk from the tail to the head.
   // When the head less than or equal to the tail, it means there is a wrap-around. So the first chunk is from the
   // tail to the end of the buffer.
-  size_t firstChunkSize = head > tail ? head - tail - 1 : BufferSize - tail;
+  size_t firstChunkSize = head > tail ? head - tail - 1 : BufferSize - tail - 1;
   size_t firstChunkMax = firstChunkSize <= bufSize ? firstChunkSize : bufSize;
-  memcpy(buf, _buffer + tail, firstChunkMax);
+  if (firstChunkMax > 0) {
+    memcpy(buf, _buffer + tail + 1, firstChunkMax);
+  }
   tail += firstChunkMax;
 
   if (firstChunkMax < bufSize) {
     size_t remaining = bufSize - firstChunkMax;
-    size_t secondChunkSize = head < tail ? head : 0U;
+    size_t secondChunkSize = head <= tail ? head : 0U;
     size_t secondChunkMax = secondChunkSize > remaining ? remaining : secondChunkSize;
-    memcpy(buf + firstChunkMax, _buffer, secondChunkMax);
+    if (secondChunkMax > 0) {
+      memcpy(buf + firstChunkMax, _buffer, secondChunkMax);
+    }
     tail += secondChunkMax;
+    _tail = tail;
     return firstChunkMax + secondChunkMax;
   }
 
+  _tail = tail;
   return firstChunkMax;
 }
 
 
 size_t BufferableStream::write(uint8_t b) {
-  if (available() < BufferCapacity) {
-    Serial.print("BufferableStream::write: head=");
-    Serial.print(_head);
-    Serial.print(", b=");
-    Serial.println(b);
+  if (available() > 0) {
     _buffer[_head++] = b;
   }
 }
@@ -105,14 +113,10 @@ size_t simplePrintReadBuf(char* buf, size_t bufSize) {
 }
 
 int simplePrint(const char* str) {
-  Serial.print("simplePrint (str): ");
-  Serial.println(str);
   return Serial.print(str);
 }
 
 int simplePrint(const __FlashStringHelper* fstr) {
-  Serial.print("simplePrint (flash): ");
-  Serial.println(fstr);
   return Serial.print(fstr);
 }
 
@@ -160,11 +164,6 @@ int simplePrintfBuf(const __FlashStringHelper* ffmt, ...) {
 }
 
 int simplePrintfInternal(const char* fmt, bool doBuffer, va_list args) {
-  // Serial.print("simplePrintfInternal: doBuffer=");
-  // Serial.print(doBuffer);
-  // Serial.print(", fmt=");
-  // Serial.println(fmt);
-  
   int printedChars = 0;
   const char* currChar = fmt;
   while (*currChar != 0) {

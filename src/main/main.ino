@@ -55,19 +55,20 @@ void setup() {
   simplePrintf("hello1: %x\n", 0x1234);
   char buf[8];
   size_t readAmount;
-  simplePrintfBuf("AAAABBBB"); //CCCCDDDDEEEEFFFFGGGGHHHH");
+  simplePrintfBuf("AAAABBBB");  //CCCCDDDDEEEEFFFFGGGGHHHH");
   int i = 0;
-  do
-  {
+  do {
     readAmount = simplePrintReadBuf(buf, sizeof(buf));
-    simplePrintf("%d: readAmount=%d, buf=[%s]\n", i, readAmount, buf);
-    for (size_t j = 0; j < readAmount; j++) {
-      simplePrintf("buf[%d]=%d (%c)\n", j, buf[j], buf[j]);
+    simplePrintf("%d: readAmount=%d, buf=", i++, readAmount);
+    for (int i = 0; i < readAmount; i++) {
+      Serial.write(buf[i]);
     }
-    while(1);
-    delay(100);
-  }
-  while (readAmount > 0);
+    simplePrintf("\n");
+    //while(1);
+    //delay(10);
+  } while (readAmount > 0);
+  while (1)
+    ;
 
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
@@ -94,7 +95,7 @@ void setup() {
   digitalWrite(ENA, 0);
   digitalWrite(STANDBY, 1);
 
-  
+
 
 
 #ifndef NO_HEARTBEAT
@@ -154,18 +155,18 @@ void trainCommsOnSpareCtrl2(uint8_t value) {
  */
 void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) {
   g_targetDirection = direction == TrainComms::Direction::Forward ? 1 : -1;
-  
+
   // Normalize the input speed in the range 0-15 to a Q7.4 such that the value 0 represents 0.9377 (0x00F)
   // an the value 15 represents 127.9375 (0x7FF). This allows room for one more bit to make it signed, hence Q8.4.
   int16_t speedMagnitudeQ8p4 = ((((int16_t)speed) + 1) << 7) - 1;
   g_targetSpeedQ8p4 = speedMagnitudeQ8p4 * g_targetDirection;
-  
-  DIAG_INFO("g_targetSpeedQ8p4=%x (from %x), g_targetAccelQ0=%x (from %x), g_targetDirection=%d", 
-    g_targetSpeedQ8p4, 
-    speed,
-    g_targetAccelQ0,
-    accel,
-    g_targetDirection);
+
+  DIAG_INFO("g_targetSpeedQ8p4=%x (from %x), g_targetAccelQ0=%x (from %x), g_targetDirection=%d",
+            g_targetSpeedQ8p4,
+            speed,
+            g_targetAccelQ0,
+            accel,
+            g_targetDirection);
 }
 
 void trainCommsOnDirection(uint8_t directionRvs) {
