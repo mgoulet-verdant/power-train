@@ -1,10 +1,14 @@
 #include "engine_controller.h"
+#include "controller_timer.h"
 
 #define DIAG_PREFIX "Engine: "
 #define DIAG_LVL DIAG_LVL_DBG
+#define DIAG_BUFFER_MODE
 #include "diag.h"
 
 #include "util.h"
+
+static Timer_t timer;
 
 EngineController::EngineController()
   : _trajectory(),
@@ -13,13 +17,22 @@ EngineController::EngineController()
     _speedRequestQ4(0),
     _speedResponseQ4(0),
     _accelRequestQ0(0),
-    _accelResponseQ0(0) {}
+    _accelResponseQ0(0) {
+  CtrlTimer.initTimer(timer);
+}
 
 void EngineController::update() {
   if (checkEnabled()) {
+    if (CtrlTimer.schedule(timer, 1000)) {
+      DIAG_INFO("Active");
+    }
     _trajectory.update();
     // TODO: Update PI controller
     return;
+  }
+
+  if (CtrlTimer.schedule(timer, 1000)) {
+    DIAG_INFO("Inactive");
   }
 
   _trajectory.reset();
@@ -35,7 +48,7 @@ bool EngineController::checkEnabled() {
     _enableResponse = _enableRequest;
     _speedResponseQ4 = _speedRequestQ4;
     _accelResponseQ0 = _accelRequestQ0;
-    //DIAG_DEBUG("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseQ4, _accelResponseQ0);
+    DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseQ4, _accelResponseQ0);
   }
   return _enableResponse;
 }

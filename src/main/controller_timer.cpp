@@ -109,11 +109,11 @@ void ControllerTimer::handler() {
   }
 }
 
-bool ControllerTimer::isExpired(uint16_t timer) {
+bool ControllerTimer::isExpired(Timer_t timer) {
   return (int16_t)(ticks() - timer) >= 0;
 }
 
-void ControllerTimer::initTimer(uint16_t& timer, uint16_t delayTicks) {
+void ControllerTimer::initTimer(Timer_t& timer, uint16_t delayTicks) {
   timer = ticks() + delayTicks;
 }
 
@@ -122,13 +122,13 @@ void ControllerTimer::initTimer(uint16_t& timer, uint16_t delayTicks) {
  * slow ticks and dispatches the slow-handler. It returns after every slow period. This allows main-loop
  * code to operate at near-ISR speed w/o being in an ISR.
  */
-void ControllerTimer::wait(uint16_t& timer, uint16_t delayTicks) {
+void ControllerTimer::wait(Timer_t& timer, uint16_t delayTicks) {
   while (!schedule(timer, delayTicks)) {
     __asm__("nop");
   }
 }
 
-bool ControllerTimer::schedule(uint16_t& timer, uint16_t delayTicks) {
+bool ControllerTimer::schedule(Timer_t& timer, uint16_t delayTicks) {
   if (isExpired(timer)) {
     timer += delayTicks;
     return true;

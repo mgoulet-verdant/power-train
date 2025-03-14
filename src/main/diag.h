@@ -2,10 +2,18 @@
 #define DIAG_H
 
 //#include <LibPrintf.h> // LibPrintf has all the stuff, but it's much bigger
-
 #include "simple_printf.h"
+
+// Supports direct-serial and buffered mode. Interrupt code should define DIAG_BUFFER_MODE so that it can freely
+// produce diagnostic output, and rely on main-loop code to pull data out using `simplePrintReadBuf`. By default
+// data is outputted directly to the serial port.
+#ifndef DIAG_BUFFER_MODE
 #define PRINTF simplePrintf // Set to 'printf' if you want to use LibPrintf
 #define PRINTSTR simplePrint
+#else
+#define PRINTF simplePrintfBuf
+#define PRINTSTR simplePrintBuf
+#endif
 
 #include "diag_lvl.h"
 
@@ -34,6 +42,7 @@
 #define DIAG_DEBUG()
 #define DIAG_DEBUG2()
 #endif
+
 
 #define STR(x) #x
 
@@ -78,7 +87,5 @@
 #else
 #define DIAG_DEBUG2(fmt, ...)
 #endif  // DIAG_LVL >= DBG2
-
-#define DIAG_FOO(fmt, ...) simplePrintf(fmt, ##__VA_ARGS__)
 
 #endif  // DIAG_H

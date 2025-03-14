@@ -21,6 +21,8 @@
 
 typedef void (*ControllerTimerHandler_t)();
 
+typedef uint16_t Timer_t;
+
 class ControllerTimer {
 
 public:
@@ -36,17 +38,17 @@ public:
     return copySlowTicks;
   }
 
-  bool schedule(uint16_t& timer, uint16_t delayTicks);
+  bool schedule(Timer_t& timer, uint16_t delayTicks);
 
-  void wait(uint16_t& timer, uint16_t delayTicks);
+  void wait(Timer_t& timer, uint16_t delayTicks);
 
-  void initTimer(uint16_t& timer, uint16_t delayTicks);
+  void initTimer(Timer_t& timer, uint16_t delayTicks = 0);
 
   bool slowTriggered();
 
   void handler();
 
-  bool isExpired(uint16_t nextTicks);
+  bool isExpired(Timer_t timer);
 
   uint8_t _currFastTicks;
   uint32_t _fastHandlerRequest;

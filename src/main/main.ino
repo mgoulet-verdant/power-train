@@ -43,33 +43,13 @@ void myFastHandler() {
 
 void mySlowHandler() {
   mySlowTicks++;
-  //engineController.update();
+  engineController.update();
   // TODO: Invoke the position-loop PI controller
 }
 
 void setup() {
 
   Comms.begin(115200);
-
-  simplePrintf("hello\n");
-  simplePrintf("hello1: %x\n", 0x1234);
-  char buf[8];
-  size_t readAmount;
-  simplePrintfBuf("AAAABBBB");  //CCCCDDDDEEEEFFFFGGGGHHHH");
-  int i = 0;
-  do {
-    readAmount = simplePrintReadBuf(buf, sizeof(buf));
-    simplePrintf("%d: readAmount=%d, buf=", i++, readAmount);
-    for (int i = 0; i < readAmount; i++) {
-      Serial.write(buf[i]);
-    }
-    simplePrintf("\n");
-    //while(1);
-    //delay(10);
-  } while (readAmount > 0);
-  while (1)
-    ;
-
   Ams5600.begin(2);
   CtrlTimer.begin(myFastHandler, mySlowHandler);
   bell.begin(100, 400);
@@ -109,6 +89,8 @@ void loop() {
 #ifndef NO_HEARTBEAT
   heartbeat();
 #endif  // NO_HEARTBEAT
+
+  processBufferedSerial();
 }
 
 #ifndef NO_HEARTBEAT
@@ -180,4 +162,9 @@ void trainCommsOnDirection(uint8_t directionRvs) {
     digitalWrite(IN1, 1);
     digitalWrite(IN2, 0);
   }
+}
+
+void processBufferedSerial() {
+  char buf[64];
+  size_t amount = simplePrintFlushBuf(Serial);
 }
