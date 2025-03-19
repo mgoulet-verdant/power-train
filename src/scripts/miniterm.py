@@ -4,10 +4,12 @@ import sys
 import crc8
 import matplotlib.pyplot as plt
 import re
-
+import queue
 
 
 running = True
+plotting = False
+data_queue = queue.Queue()
 
 activateTrain = 0
 activateBell = 0
@@ -17,6 +19,7 @@ triggerRearCoupler = 0
 speed = 0
 accel = 0
 directionReverse = 0
+trace = 0
 
 # Configure serial port
 if len(sys.argv) != 2:
@@ -49,7 +52,12 @@ def read_serial():
                     #print(" -> raw line: ", line)
                     tick, values = filter_line(line)
                     if (tick is not None) and (values is not None):
-                        print(f"Tick: {tick}, Values: {values}")
+                        if (plotting):
+                            print("raw plot line: ", line)
+                            print(f"Plotting tick: {tick}, Values: {values}")
+                            data_queue.put((tick, values))
+                        else:
+                            print(f"Tick: {tick}, Values: {values}")
                         
                     else:
                         print("raw line: ", line)
@@ -60,13 +68,91 @@ def read_serial():
 def filter_line(line):
     """Convert serial lines into plot data."""
     #line = "123, 456, 789"
-    pattern = re.compile(r"(?P<tick>\d+)(?P<values>(\s*,\s*-?\d+)+)")
+    pattern = re.compile(r"(?P<tick>[\da-fA-F]+)(?P<values>(\s*,\s*-?[\da-fA-F]+)+)")
     match = pattern.match(line)
     if match is not None:
         tick = int(match.group("tick"))
-        values = [int(v.strip()) for v in match.group("values").split(",") if v.strip()]
+        values = [int(v.strip(), 16) for v in match.group("values").split(",") if v.strip()]
         return tick, values
     return None, None
+
+def start_plot():
+    global data_queue
+    global plotting
+    while not data_queue.empty():
+        try:
+            data_queue.get_nowait()  # Remove an item without blocking
+        except queue.Empty:
+            break
+    plotting = True
+
+def stop_plot():
+    global plotting
+    global data_queue
+    plotting = False
+    timestamps = []
+    trajectory_values = []
+    position_values = []
+    command_values = []
+    error_values = []
+    integrator_values = []
+
+    # Extract trace flags from the global trace variable
+    trajectory_enabled = (trace & 0x01) != 0
+    position_enabled = (trace & 0x02) != 0
+    command_enabled = (trace & 0x04) != 0
+    error_enabled = (trace & 0x08) != 0
+    integrator_enabled = (trace & 0x10) != 0
+
+    while not data_queue.empty():
+        try:
+            tick, values = data_queue.get_nowait()
+            timestamps.append(tick)
+            valuePosition = 0
+            if trajectory_enabled and len(values) > valuePosition:
+                trajectory_values.append(values[valuePosition])
+                valuePosition += 1
+            if position_enabled and len(values) > valuePosition:
+                position_values.append(values[valuePosition])
+                valuePosition += 1
+            if command_enabled and len(values) > valuePosition:
+                command_values.append(values[valuePosition])
+                valuePosition += 1
+            if error_enabled and len(values) > valuePosition:
+                error_values.append(values[valuePosition])
+                valuePosition += 1
+            if integrator_enabled and len(values) > valuePosition:
+                integrator_values.append(values[valuePosition])
+                valuePosition += 1
+        except queue.Empty:
+            break
+
+   
+
+    print(f"Trace Flags - Trajectory: {trajectory_enabled}, Position: {position_enabled}, Command: {command_enabled}, Error: {error_enabled}, Integrator: {integrator_enabled}")
+    
+
+    # Plot the data after exiting the loop
+    plt.figure()
+    if trajectory_enabled:
+        plt.plot(timestamps, trajectory_values, label="Trajectory")
+    if position_enabled:
+        plt.plot(timestamps, position_values, label="Position")
+    if command_enabled:
+        plt.plot(timestamps, command_values, label="Command")
+    if error_enabled:
+        plt.plot(timestamps, error_values, label="Error")
+    if integrator_enabled:
+        plt.plot(timestamps, integrator_values, label="Integrator")
+    #plt.plot(timestamps, v1_values, label="v1")
+    # plt.plot(timestamps, v2_values, label="v2")
+    # plt.plot(timestamps, v3_values, label="v3")
+    plt.xlabel("Time (ms)")
+    plt.ylabel("Values")
+    plt.legend()
+    plt.title("Serial Data Plot")
+    plt.show()
+    print("Plotting complete.")
 
 def getCommandBytes():
     global activateTrain
@@ -77,6 +163,7 @@ def getCommandBytes():
     global speed
     global accel
     global directionReverse
+    global trace
 
     command = 0
     command |= activateTrain << 0
@@ -88,8 +175,9 @@ def getCommandBytes():
     # Two spare bits not used
     command |= (speed & 0xF) << 8
     command |= (accel & 0xF) << 12
+    command |= (trace & 0xFF) << 16
 
-    return command.to_bytes(2, byteorder='little')
+    return command.to_bytes(4, byteorder='little')
 
 def user_input():
     global activateTrain
@@ -101,6 +189,7 @@ def user_input():
     global accel
     global directionReverse
     global running
+    global trace
 
     """Get hex input from user asynchronously and send as binary."""
     while running:
@@ -140,6 +229,18 @@ def user_input():
                 directionReverse = int(command.split()[1])
             except ValueError:
                 print("Invalid direction value")
+        elif command == 'P':
+            print("Start plotting")
+            start_plot();
+        elif command == 'p':
+            print("Stop plotting")
+            stop_plot();
+        elif command.startswith('trace '):
+            try:
+                trace = int(command.split()[1])
+                print(f"Trace value set to: {trace:#02x}")
+            except ValueError:
+                print("Invalid trace value")
         elif command == '?':
             help()
         elif command == 'q':
@@ -153,7 +254,7 @@ def user_input():
         hash.update(bytes)
         crc_value = hash.digest()
         bytes += crc_value
-        print(f"Packet bytes (big endian) = {bytes[::-1].hex().upper()}, b0={bytes[0]:02x}, b1={bytes[1]:02x}")
+        print(f"Packet bytes (big endian) = {bytes[::-1].hex().upper()}")
         ser.write(bytes)
         # hex_input = input().strip()
         # if len(hex_input) == 2:  # Ensure exactly 2 hex characters
@@ -179,10 +280,15 @@ def help():
     print("  s <speed> - Set speed")
     print("  a <accel> - Set acceleration")
     print("  d <dir> - Set direction")
+    print("  P - Start plotting")
+    print("  p - Stop plotting")
+    print("  trace <value> - Set trace value")
     print("  ? - Print this help message")
     print("  q - Quit")
 
 def main():
+    global running
+
     # filter_line("hello")
     # exit()
     # Start serial reading thread

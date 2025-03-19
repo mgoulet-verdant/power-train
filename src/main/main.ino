@@ -166,6 +166,10 @@ void trainCommsOnDirection(uint8_t directionRvs) {
   }
 }
 
+void trainCommsOnTrace(EngineController::Trace_t trace) {
+  engineController.setTrace(trace);
+}
+
 void processBufferedSerial() {
   char buf[64];
   size_t amount = simplePrintFlushBuf(Serial);

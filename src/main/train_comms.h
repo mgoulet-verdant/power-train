@@ -2,6 +2,7 @@
 #define TRAIN_COMMS_H
 
 #include <CRC8.h>
+#include "engine_controller.h"
 
 class TrainComms {
 public:
@@ -16,7 +17,7 @@ public:
   };
 
   typedef union {
-    uint16_t value16;
+    uint32_t value32;
     struct {
       uint8_t activateTrain : 1;
       uint8_t activateBell : 1;
@@ -28,15 +29,16 @@ public:
       uint8_t spareCtrl2 : 1;
       uint8_t speed : 4;
       uint8_t acceleration : 4;
+      uint8_t trace : 8;
+      uint8_t spare;
     } bits;
   } Command_t;
 
   typedef union {
-    uint8_t bytes[sizeof(uint32_t) / sizeof(uint8_t)];
-    uint32_t value32;
+    uint8_t bytes[sizeof(Command_t)];
     struct {
       uint8_t header : 8;
-      uint16_t commandValue16 : 16;
+      uint32_t commandValue32 : 32;
       uint8_t crc8 : 8;
     } fields;
   } Payload_t;
@@ -58,6 +60,7 @@ private:
   void checkChangedSpareCtrl1(Command_t changed);
   void checkChangedSpareCtrl2(Command_t changed);
   void checkChangedSpeedAccel(Command_t changed);
+  void checkChangedTrace(Command_t command);
 
   uint8_t _currByte;
   Payload_t _assembled;
@@ -78,6 +81,7 @@ void trainCommsOnTriggerRearCoupler() __attribute__((weak));
 void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) __attribute__((weak));
 void trainCommsOnSpareCtrl1(uint8_t value) __attribute__((weak));
 void trainCommsOnSpareCtrl2(uint8_t value) __attribute__((weak));
+void trainCommsOnTrace(EngineController::Trace_t trace) __attribute__((weak));
 
 
 

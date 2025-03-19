@@ -3,7 +3,7 @@
 #include "train_comms.h"
 
 #define DIAG_PREFIX "Comms: "
-#define DIAG_LVL DIAG_LVL_INFO
+#define DIAG_LVL DIAG_LVL_DBG
 #include "diag.h"
 
 TrainComms::TrainComms()
@@ -45,7 +45,8 @@ void TrainComms::update() {
 
   _assembled.bytes[_currByte] = incomingByte;
 
-  DIAG_DEBUG("assembled: 0x%08lX", _assembled.value32);
+  DIAG_DEBUG("assembled: header=0x%02X, value=0x%08lX, crc8=0x%02X",
+             _assembled.fields.header, _assembled.fields.commandValue32, _assembled.fields.crc8);
 
   if (_currByte == 0) {
     if (incomingByte != HeaderByte) {
@@ -75,16 +76,16 @@ bool TrainComms::isAssembledDataValid() {
 }
 
 void TrainComms::processAssembledData() {
-  _command.value16 = _assembled.fields.commandValue16;
+  _command.value32 = _assembled.fields.commandValue32;
 
   // Capture bits that changed by comparing to the last-received command value using XOR
   Command_t changed;
-  changed.value16 = _command.value16 ^ _lastCommand.value16;
-  DIAG_INFO("Updated command value: 0x%04X, changed: 0x%04X", _command, changed);
+  changed.value32 = _command.value32 ^ _lastCommand.value32;
+  DIAG_INFO("Updated command value: 0x%04lX, changed: 0x%04lX", _command, changed);
 
   // If there are any changed values, check each possible one
-  if (changed.value16 > 0) {
-    DIAG_DEBUG("Changed command value: 0x%02X", changed);
+  if (changed.value32 > 0) {
+    DIAG_DEBUG("Changed command value: 0x%04lX", changed);
     checkChangedActivateBell(changed);
     checkChangedActivateTrain(changed);
     checkChangedActivateCouplers(changed);
@@ -92,10 +93,11 @@ void TrainComms::processAssembledData() {
     checkChangedSpeedAccel(changed);
     checkChangedSpareCtrl1(changed);
     checkChangedSpareCtrl2(changed);
+    checkChangedTrace(changed);
   }
 
   // Store the current command as the last command value so a change can be detected again
-  _lastCommand.value16 = _command.value16;
+  _lastCommand.value32 = _command.value32;
 }
 
 
@@ -177,6 +179,15 @@ void TrainComms::checkChangedSpeedAccel(TrainComms::Command_t changed) {
   }
 }
 
+void TrainComms::checkChangedTrace(TrainComms::Command_t changed) {
+  if (changed.bits.trace) {
+    DIAG_INFO("Trace: 0x%02X", _command.bits.trace);
+    EngineController::Trace_t trace;
+    trace.value = changed.bits.trace;
+    trainCommsOnTrace(trace);
+  }
+}
+
 // Stub weak-linked handlers
 void trainCommsOnActivateBell() {}
 void trainCommsOnDeactivateBell() {}
@@ -189,6 +200,7 @@ void trainCommsOnTriggerRearCoupler() {}
 void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) {}
 void trainCommsOnSpareCtrl1(uint8_t value) {}
 void trainCommsOnSpareCtrl2(uint8_t value) {}
+void trainCommsOnTrace(EngineController::Trace_t trace) {};
 
 // Define a single instance
 TrainComms Comms;

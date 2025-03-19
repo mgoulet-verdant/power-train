@@ -19,7 +19,8 @@ EngineController::EngineController()
     _speedRequestQ4(0),
     _speedResponseQ4(0),
     _accelRequestQ0(0),
-    _accelResponseQ0(0) {
+    _accelResponseQ0(0),
+    _trace() {
   CtrlTimer.initTimer(diagnosticTimer);
 }
 
@@ -31,7 +32,27 @@ void EngineController::update() {
 
     if (CtrlTimer.schedule(diagnosticTimer, 500)) {
       //DIAG_INFO("Active");
-      DIAG_PLOT("%ld, %ld", tick, _trajectory.getCorrectedPosition());
+      
+      DIAG_PLOT("%ld", tick);
+      
+      if (_trace.bits.trajectory) {
+        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition());
+      }
+
+      // TODO: These are all fake values 
+      if (_trace.bits.position) {
+        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 1);
+      }
+      if (_trace.bits.command) {
+        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 2);
+      }
+      if (_trace.bits.error) {
+        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 3);
+      }
+      if (_trace.bits.integrator) {
+        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
+      }
+      DIAG_PLOT("\n");
     }
 
     // TODO: Update PI controller
@@ -82,6 +103,10 @@ void EngineController::requestDisable() {
   _enableRequest = false;
   POLL_UNTIL(!_enableResponse);
   DIAG_INFO("Disabled drive response: %d", _enableResponse);
+}
+
+void EngineController::setTrace(Trace_t trace) {
+  _trace = trace;
 }
 
 void EngineController::enable() {
