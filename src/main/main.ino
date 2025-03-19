@@ -149,6 +149,8 @@ void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Dir
             g_targetAccelQ0,
             accel,
             g_targetDirection);
+
+  engineController.requestEnable(g_targetSpeedQ8p4, g_targetAccelQ0);
 }
 
 void trainCommsOnDirection(uint8_t directionRvs) {
@@ -167,4 +169,35 @@ void trainCommsOnDirection(uint8_t directionRvs) {
 void processBufferedSerial() {
   char buf[64];
   size_t amount = simplePrintFlushBuf(Serial);
+
+#if 0
+  char buf[256];
+  uint32_t i = 0;
+  do
+  {
+    simplePrintBuf("AAAAbbbbCCCCddd");
+    size_t readSize = simplePrintReadBuf(buf, sizeof(buf) - 1);
+    buf[readSize] = 0;
+    simplePrintf("%ld: Read %d: [%s]\n", i, readSize, buf);
+    if (readSize != 1) { //|| i == 15) {
+      simplePrintBufDump();
+      while(1);
+    }
+    //delay(100);
+    if (Serial.available())
+    {
+      char b = Serial.read();
+      simplePrintf("pause");
+      do {
+
+        if (Serial.available()) {
+          b = Serial.read();
+          simplePrintf("Resuming\n");
+          break;
+        }
+      } while(true);
+    }
+    i++;
+  }while (true);
+#endif  // 0
 }

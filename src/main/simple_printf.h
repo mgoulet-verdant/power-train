@@ -76,6 +76,7 @@ int simplePrintBuf(const __FlashStringHelper* fstr);
 size_t simplePrintReadBuf(char* buf, size_t bufSize);
 size_t simplePrintFlushBuf(Stream& stream);
 
+void simplePrintBufDump();
 
 
 #endif  // SIMPLE_PRINTF

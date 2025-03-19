@@ -22,17 +22,22 @@ size_t printPaddingPrefix(size_t padWidth, char padChar, Stream& stream);
 // ----------------------------------------------------------------------------
 // Buffered implementation
 // ----------------------------------------------------------------------------
-MemoryStream<256> g_memoryStream;
+MemoryStream g_memoryStream;
 
 size_t simplePrintReadBuf(char* buf, size_t bufSize) {
-  return g_memoryStream.read(buf, bufSize);
+  size_t streamReadSize = g_memoryStream.read(buf, bufSize);
+  // simplePrintf("simplePrintReadBuf: Returning %d\n", streamReadSize);
+  // for (int i = 0; i < streamReadSize; i++) {
+  //   simplePrintf("simplePrintReadBuf: %d: %d (%c)\n", i, buf[i], buf[i]);
+  // }
+  return streamReadSize;
 }
 
 size_t simplePrintFlushBuf(Stream& stream) {
   return g_memoryStream.copyTo(stream);
 }
 
-int simplePrintfBuf(const char* str) {
+int simplePrintBuf(const char* str) {
   return g_memoryStream.print(str);
 }
 
@@ -54,6 +59,10 @@ int simplePrintfBuf(const __FlashStringHelper* ffmt, ...) {
   va_start(args, ffmt);
   simplePrintfInternal(fmt, g_memoryStream, args);
   va_end(args);
+}
+
+void simplePrintBufDump() {
+  g_memoryStream.dumpState();
 }
 
 // ----------------------------------------------------------------------------

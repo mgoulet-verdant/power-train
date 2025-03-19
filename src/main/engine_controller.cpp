@@ -1,14 +1,16 @@
 #include "engine_controller.h"
 #include "controller_timer.h"
+#include "trajectory.h"
 
 #define DIAG_PREFIX "Engine: "
+#define DIAG_PLOT_ENABLED
 #define DIAG_LVL DIAG_LVL_DBG
 #define DIAG_BUFFER_MODE
 #include "diag.h"
 
 #include "util.h"
 
-static Timer_t timer;
+static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
   : _trajectory(),
@@ -18,24 +20,34 @@ EngineController::EngineController()
     _speedResponseQ4(0),
     _accelRequestQ0(0),
     _accelResponseQ0(0) {
-  CtrlTimer.initTimer(timer);
+  CtrlTimer.initTimer(diagnosticTimer);
 }
 
 void EngineController::update() {
+  static uint32_t tick = 0UL;
   if (checkEnabled()) {
-    if (CtrlTimer.schedule(timer, 1000)) {
-      DIAG_INFO("Active");
-    }
+    
     _trajectory.update();
+
+    if (CtrlTimer.schedule(diagnosticTimer, 500)) {
+      //DIAG_INFO("Active");
+      DIAG_PLOT("%ld, %ld", tick, _trajectory.getCorrectedPosition());
+    }
+
     // TODO: Update PI controller
+    
+    tick++;
     return;
   }
 
-  if (CtrlTimer.schedule(timer, 1000)) {
-    DIAG_INFO("Inactive");
-  }
+  CtrlTimer.initTimer(diagnosticTimer);
+
+  // if (CtrlTimer.schedule(diagnosticTimer, 1000)) {
+  //   DIAG_INFO("Inactive");
+  // }
 
   _trajectory.reset();
+  tick++;
 }
 
 bool EngineController::checkEnabled() {
@@ -49,6 +61,9 @@ bool EngineController::checkEnabled() {
     _speedResponseQ4 = _speedRequestQ4;
     _accelResponseQ0 = _accelRequestQ0;
     DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseQ4, _accelResponseQ0);
+
+    _trajectory.setTargetSpeed(_speedResponseQ4);
+    _trajectory.setAccel(_accelResponseQ0);
   }
   return _enableResponse;
 }
@@ -70,9 +85,9 @@ void EngineController::requestDisable() {
 }
 
 void EngineController::enable() {
-  //DIAG_INFO("Enabling drive");
+  DIAG_INFO("Enabling drive");
 }
 
 void EngineController::disable() {
-  //DIAG_INFO("Disabling drive");
+  DIAG_INFO("Disabling drive");
 }

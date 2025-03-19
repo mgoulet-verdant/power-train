@@ -88,4 +88,10 @@
 #define DIAG_DEBUG2(fmt, ...)
 #endif  // DIAG_LVL >= DBG2
 
+#ifdef DIAG_PLOT_ENABLED
+#define DIAG_PLOT(fmt, ...) PRINTF(DIAG_FLASH(fmt DIAG_AUTO_NEWLINE), ##__VA_ARGS__)
+#else
+#define DIAG_PLOT(fmt, ...)
+#endif  // DIAG_LVL >= DBG2
+
 #endif  // DIAG_H

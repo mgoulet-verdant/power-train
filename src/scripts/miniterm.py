@@ -2,6 +2,10 @@ import serial
 import threading
 import sys
 import crc8
+import matplotlib.pyplot as plt
+import re
+
+
 
 running = True
 
@@ -32,9 +36,37 @@ def hex_to_bytes(hex_string):
 
 def read_serial():
     """Continuously read and print incoming serial data."""
+    buffer = ""
     while running:
-        data = ser.read(1000)
-        print(data.decode('utf-8'), end='')  # Print as string with no newline
+        data = ser.read(1000).decode('utf-8', errors='ignore')
+        if data:
+            buffer += data  # Append new data to the buffer
+            lines = buffer.splitlines(keepends=True)
+            for line in lines:
+                if line.endswith('\n'):
+                    buffer = buffer[len(line):]
+                    line = line.strip()
+                    #print(" -> raw line: ", line)
+                    tick, values = filter_line(line)
+                    if (tick is not None) and (values is not None):
+                        print(f"Tick: {tick}, Values: {values}")
+                        
+                    else:
+                        print("raw line: ", line)
+                else:
+                    buffer = line
+            #print(data.decode('utf-8'), end='')  # Print as string with no newline
+
+def filter_line(line):
+    """Convert serial lines into plot data."""
+    #line = "123, 456, 789"
+    pattern = re.compile(r"(?P<tick>\d+)(?P<values>(\s*,\s*-?\d+)+)")
+    match = pattern.match(line)
+    if match is not None:
+        tick = int(match.group("tick"))
+        values = [int(v.strip()) for v in match.group("values").split(",") if v.strip()]
+        return tick, values
+    return None, None
 
 def getCommandBytes():
     global activateTrain
@@ -150,18 +182,28 @@ def help():
     print("  ? - Print this help message")
     print("  q - Quit")
 
-# Start serial reading thread
-serial_thread = threading.Thread(target=read_serial)
-serial_thread.start()
+def main():
+    # filter_line("hello")
+    # exit()
+    # Start serial reading thread
+    serial_thread = threading.Thread(target=read_serial)
+    serial_thread.start()
 
-print("Starting serial monitor. Type two-digit hex values and then hit Enter to send (e.g., '1A').")
-print("Press Ctrl+C to exit.")
+    print("Starting serial monitor. Type two-digit hex values and then hit Enter to send (e.g., '1A').")
+    print("Press Ctrl+C to exit.")
 
-try:
-    user_input()  # Runs in main thread to handle input
-except KeyboardInterrupt:
-    print("\nExiting...")
-    running = False
-    serial_thread.join(timeout=5)
-    ser.close()
-    sys.exit()
+    # plt.plot([1, 2, 3, 4], [100, 200, 300, 400])
+    # plt.ylabel('some numbers')
+    # plt.show()
+
+
+    try:
+        user_input()  # Runs in main thread to handle input
+    except KeyboardInterrupt:
+        print("\nExiting...")
+        running = False
+        serial_thread.join(timeout=5)
+        ser.close()
+        sys.exit()
+
+main()
