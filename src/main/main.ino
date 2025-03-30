@@ -9,7 +9,7 @@
 #include "engine_controller.h"
 
 #define DIAG_PREFIX "Main: "
-//#define DIAG_NO_AUTO_NEWLINE
+// #define DIAG_NO_AUTO_NEWLINE
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
@@ -32,9 +32,8 @@ Bell bell(13, true);
 Trajectory trajectory;
 EngineController engineController;
 
-int16_t g_targetSpeedQ8p4 = 0;
-uint16_t g_targetAccelQ0 = 0;
-int8_t g_targetDirection = 1;
+int16_t g_targetSpeedRpsQ4 = 0;
+int16_t g_targetAccelRpspsQ4 = 0;
 
 void myFastHandler() {
   myFastTicks++;
@@ -75,12 +74,9 @@ void setup() {
   digitalWrite(ENA, 0);
   digitalWrite(STANDBY, 1);
 
-
-
-
 #ifndef NO_HEARTBEAT
   DIAG_INFO("Running heartbeat every %d ticks", HEARTBEAT_TICKS);
-#endif  // NO_HEARTBEAT
+#endif // NO_HEARTBEAT
 }
 
 void loop() {
@@ -88,7 +84,7 @@ void loop() {
   bell.update();
 #ifndef NO_HEARTBEAT
   heartbeat();
-#endif  // NO_HEARTBEAT
+#endif // NO_HEARTBEAT
 
   processBufferedSerial();
 }
@@ -96,79 +92,32 @@ void loop() {
 #ifndef NO_HEARTBEAT
 void heartbeat() {
   if (CtrlTimer.schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
-    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks, mySlowTicks);
+    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks,
+              mySlowTicks);
     heartbeatCount++;
   }
 }
-#endif  // NO_HEARTBEAT
+#endif // NO_HEARTBEAT
 
+void trainCommsOnActivateBell() { bell.activate(); }
 
-void trainCommsOnActivateBell() {
-  bell.activate();
-}
-
-void trainCommsOnDeactivateBell() {
-  bell.deactivate();
-}
-
-void trainCommsOnActivateTrain() {
-  DIAG_INFO("Activating train");
-  engineController.requestEnable(g_targetSpeedQ8p4, g_targetAccelQ0);
-}
+void trainCommsOnDeactivateBell() { bell.deactivate(); }
 
 void trainCommsOnDeactivateTrain() {
   DIAG_INFO("Deactivate train");
   engineController.requestDisable();
 }
 
-void trainCommsOnSpareCtrl1(uint8_t value) {
-  DIAG_INFO("TODO: Spare control 1: %d", value);
+void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
+  g_targetSpeedRpsQ4 = speedRpsQ4;
+  g_targetAccelRpspsQ4 = accelRpspsQ4;
+
+  DIAG_INFO("g_targetSpeedRpsQ4=0x%x, g_targetAccelRpspsQ4=0x%x", g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
+
+  engineController.requestEnable(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
-void trainCommsOnSpareCtrl2(uint8_t value) {
-  DIAG_INFO("TODO: Spare control 2: %d", value);
-}
-
-/**
- * Converts speed to speedRpsQ8p4. Commanded speed is in the range 0-15, along with a separate direction 
- * command. This amounts to a signed Q-neg8, meaning every bit in the command is really 8 bits of signed speed.
- * The speed is normalized so that 15 maps to 16, and 0 maps to 1. Therefore, the only way to go at a speed of
- * 0 is to turn the controller off, or put it in a "hold" mode.
- */
-void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) {
-  g_targetDirection = direction == TrainComms::Direction::Forward ? 1 : -1;
-
-  // Normalize the input speed in the range 0-15 to a Q7.4 such that the value 0 represents 0.9377 (0x00F)
-  // an the value 15 represents 127.9375 (0x7FF). This allows room for one more bit to make it signed, hence Q8.4.
-  int16_t speedMagnitudeQ8p4 = ((((int16_t)speed) + 1) << 7) - 1;
-  g_targetSpeedQ8p4 = speedMagnitudeQ8p4 * g_targetDirection;
-
-  DIAG_INFO("g_targetSpeedQ8p4=%x (from %x), g_targetAccelQ0=%x (from %x), g_targetDirection=%d",
-            g_targetSpeedQ8p4,
-            speed,
-            g_targetAccelQ0,
-            accel,
-            g_targetDirection);
-
-  engineController.requestEnable(g_targetSpeedQ8p4, g_targetAccelQ0);
-}
-
-void trainCommsOnDirection(uint8_t directionRvs) {
-  DIAG_INFO("Direction reverse: %d", directionRvs);
-  if (directionRvs == 0) {
-    // Forward
-    digitalWrite(IN1, 0);
-    digitalWrite(IN2, 1);
-  } else {
-    // Reverse
-    digitalWrite(IN1, 1);
-    digitalWrite(IN2, 0);
-  }
-}
-
-void trainCommsOnTrace(EngineController::Trace_t trace) {
-  engineController.setTrace(trace);
-}
+void trainCommsOnTrace(EngineController::Trace_t trace) { engineController.setTrace(trace); }
 
 void processBufferedSerial() {
   char buf[64];
@@ -203,5 +152,5 @@ void processBufferedSerial() {
     }
     i++;
   }while (true);
-#endif  // 0
+#endif // 0
 }

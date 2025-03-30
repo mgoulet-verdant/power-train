@@ -1,8 +1,8 @@
 #ifndef TRAIN_COMMS_H
 #define TRAIN_COMMS_H
 
-#include <CRC8.h>
 #include "engine_controller.h"
+#include <CRC8.h>
 
 class TrainComms {
 public:
@@ -16,22 +16,59 @@ public:
     Reverse = 1
   };
 
+  enum CommandType {
+    CtrlCommand = 0,
+    RampCommand = 1,
+    Spare1 = 2,
+    Spare2 = 3,
+  };
+
   typedef union {
     uint32_t value32;
     struct {
+      uint32_t commandType : 2; // See CommandType enum
+      uint32_t spare1 : 6;
+      uint32_t spare2 : 8;
+      uint32_t spare3 : 8;
+      uint32_t spare4 : 8;
+    } bits;
+  } GenericCommand_t;
+
+  typedef union {
+    uint32_t value32;
+    struct {
+      uint8_t commandType : 2; // See CommandType enum
       uint8_t activateTrain : 1;
       uint8_t activateBell : 1;
       uint8_t activateHeadlight : 1;
       uint8_t triggerFrontCoupler : 1;
       uint8_t triggerRearCoupler : 1;
-      uint8_t directionReverse : 1;
-      uint8_t spareCtrl1 : 1;
-      uint8_t spareCtrl2 : 1;
-      uint8_t speed : 4;
-      uint8_t acceleration : 4;
-      uint8_t trace : 8;
-      uint8_t spare;
+      uint8_t spare1 : 1;
+      uint8_t spare2 : 8;
+      uint8_t spare3 : 8;
+      uint8_t spare4 : 8;
+      // uint8_t trace : 16;
     } bits;
+    struct {
+      uint16_t commandBits;
+      uint16_t trace;
+    } words;
+  } CtrlCommand_t;
+
+  typedef union {
+    uint32_t value32;
+    struct {
+      uint16_t commandType : 2;   // See CommandType enum
+      uint16_t accelRpspsQ4 : 14; // Accel in Q4 rot/sec, range [-512, 511.9375]
+      uint16_t speedRpsQ4 : 16;   // Speed in Q4 rot/sec, range [-2048, 2047.9375]
+    } bits;
+  } RampCommand_t;
+
+  typedef union {
+    uint32_t value32;
+    GenericCommand_t generic;
+    CtrlCommand_t ctrlCommand;
+    RampCommand_t rampCommand;
   } Command_t;
 
   typedef union {
@@ -46,21 +83,19 @@ public:
   inline Command_t getCommand();
 
 private:
-
   const uint8_t MaxBytes = sizeof(Payload_t);
   const uint8_t HeaderByte = 0xEB;
 
   bool isAssembledDataValid();
   void processAssembledData();
 
-  void checkChangedActivateBell(Command_t changed);
-  void checkChangedActivateTrain(Command_t changed);
-  void checkChangedActivateCouplers(Command_t changed);
-  void checkChangedActivateHeadlight(Command_t changed);
-  void checkChangedSpareCtrl1(Command_t changed);
-  void checkChangedSpareCtrl2(Command_t changed);
-  void checkChangedSpeedAccel(Command_t changed);
-  void checkChangedTrace(Command_t command);
+  void checkChangedActivateBell(CtrlCommand_t changed);
+  void checkChangedActivateTrain(CtrlCommand_t changed);
+  void checkChangedActivateCouplers(CtrlCommand_t changed);
+  void checkChangedActivateHeadlight(CtrlCommand_t changed);
+  void checkChangedTrace(CtrlCommand_t command);
+
+  void checkChangedSpeedAccel(RampCommand_t changed);
 
   uint8_t _currByte;
   Payload_t _assembled;
@@ -78,13 +113,9 @@ void trainCommsOnActivateHeadlight() __attribute__((weak));
 void trainCommsOnDeactivateHeadlight() __attribute__((weak));
 void trainCommsOnTriggerFrontCoupler() __attribute__((weak));
 void trainCommsOnTriggerRearCoupler() __attribute__((weak));
-void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) __attribute__((weak));
-void trainCommsOnSpareCtrl1(uint8_t value) __attribute__((weak));
-void trainCommsOnSpareCtrl2(uint8_t value) __attribute__((weak));
 void trainCommsOnTrace(EngineController::Trace_t trace) __attribute__((weak));
-
-
+void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) __attribute__((weak));
 
 extern TrainComms Comms;
 
-#endif  // #define TRAIN_COMMS_H
+#endif // #define TRAIN_COMMS_H

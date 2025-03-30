@@ -1,0 +1,19 @@
+{
+  "name": "power-train",
+  "version": "1.0.0",
+  "description": "Project for managing train communications and engine control.",
+  "main": "index.js",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:c": "clang-format -i src/**/*.c src/**/*.h",
+    "compile": "(cd src/main && arduino-cli compile --fqbn arduino:avr:nano ./main.ino)",
+    "upload": "npm run compile && PORT=$(arduino-cli board list | grep '/dev/cu.usbserial-\\d\\+' | awk '{print $1}') && arduino-cli upload --verbose  -p $PORT --fqbn arduino:avr:nano src/main/main.ino"
+  },
+  "devDependencies": {
+    "clang-format": "^1.8.0",
+    "prettier": "^3.0.0"
+  },
+  "prettier": {
+    "printWidth": 120
+  }
+}

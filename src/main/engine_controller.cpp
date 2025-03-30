@@ -13,33 +13,27 @@
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
-  : _trajectory(),
-    _enableRequest(false),
-    _enableResponse(false),
-    _speedRequestQ4(0),
-    _speedResponseQ4(0),
-    _accelRequestQ0(0),
-    _accelResponseQ0(0),
-    _trace() {
+    : _trajectory(), _commandRequest(0), _commandResponse(0), _enableRequest(false), _enableResponse(false),
+      _speedRequestQ4(0), _speedResponseQ4(0), _accelRequestQ0(0), _accelResponseQ0(0), _trace() {
   CtrlTimer.initTimer(diagnosticTimer);
 }
 
 void EngineController::update() {
   static uint32_t tick = 0UL;
-  if (checkEnabled()) {
-    
+  if (checkCommandRequest()) {
+
     _trajectory.update();
 
-    if (CtrlTimer.schedule(diagnosticTimer, 500)) {
-      //DIAG_INFO("Active");
-      
+    if (CtrlTimer.schedule(diagnosticTimer, 500) && _trace.value != 0) {
+      // DIAG_INFO("Active");
+
       DIAG_PLOT("%ld", tick);
-      
+
       if (_trace.bits.trajectory) {
         DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition());
       }
 
-      // TODO: These are all fake values 
+      // TODO: These are all fake values
       if (_trace.bits.position) {
         DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 1);
       }
@@ -56,7 +50,7 @@ void EngineController::update() {
     }
 
     // TODO: Update PI controller
-    
+
     tick++;
     return;
   }
@@ -71,12 +65,12 @@ void EngineController::update() {
   tick++;
 }
 
-bool EngineController::checkEnabled() {
-  if (_enableRequest != _enableResponse) {
+bool EngineController::checkCommandRequest() {
+  if (_commandRequest != _commandResponse) {
     if (_enableRequest) {
-      enable();
+      enableDrive();
     } else {
-      disable();
+      disableDrive();
     }
     _enableResponse = _enableRequest;
     _speedResponseQ4 = _speedRequestQ4;
@@ -85,34 +79,33 @@ bool EngineController::checkEnabled() {
 
     _trajectory.setTargetSpeed(_speedResponseQ4);
     _trajectory.setAccel(_accelResponseQ0);
+    _commandResponse = _commandRequest;
   }
   return _enableResponse;
 }
 
 void EngineController::requestEnable(int16_t speedQ4, uint16_t accelQ0) {
-  DIAG_INFO("Requesting to enable drive");
+  DIAG_INFO("Requesting to enable drive: %d/%d", speedQ4, accelQ0);
   _enableRequest = true;
   _speedRequestQ4 = speedQ4;
   _accelRequestQ0 = accelQ0;
-  POLL_UNTIL(_enableResponse);
-  DIAG_INFO("Enabled drive response: %d", _enableResponse);
+  _commandRequest++;
+  POLL_UNTIL(_commandResponse == _commandRequest);
+  DIAG_INFO("Enabled drive response: %d", _commandResponse);
 }
 
 void EngineController::requestDisable() {
-  DIAG_INFO("Requesting to disabling drive");
+  DIAG_INFO("Requesting to disable drive");
   _enableRequest = false;
-  POLL_UNTIL(!_enableResponse);
-  DIAG_INFO("Disabled drive response: %d", _enableResponse);
+  _speedRequestQ4 = 0;
+  _accelRequestQ0 = 0;
+  _commandRequest++;
+  POLL_UNTIL(_commandResponse == _commandRequest);
+  DIAG_INFO("Disabled drive response: %d", _commandResponse);
 }
 
-void EngineController::setTrace(Trace_t trace) {
-  _trace = trace;
-}
+void EngineController::setTrace(Trace_t trace) { _trace = trace; }
 
-void EngineController::enable() {
-  DIAG_INFO("Enabling drive");
-}
+void EngineController::enableDrive() { DIAG_INFO("TODO: Enabling drive"); }
 
-void EngineController::disable() {
-  DIAG_INFO("Disabling drive");
-}
+void EngineController::disableDrive() { DIAG_INFO("TODO: Disabling drive"); }

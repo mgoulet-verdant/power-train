@@ -6,17 +6,12 @@
 #define DIAG_LVL DIAG_LVL_DBG
 #include "diag.h"
 
-TrainComms::TrainComms()
-  : _currByte(0),
-    _assembled(),
-    _command(),
-    _lastCommand(),
-    _crc8() {}
+TrainComms::TrainComms() : _currByte(0), _assembled(), _command(), _lastCommand(), _crc8() {}
 
 void TrainComms::begin(uint32_t baud) {
   Serial.begin(baud);
-  //DIAG_INFO("Initializing train communications at %ld baud", baud);
-  //simplePrintf(F("Initializing train communications at %x baud \n"), 0x1234);
+  // DIAG_INFO("Initializing train communications at %ld baud", baud);
+  // simplePrintf(F("Initializing train communications at %x baud \n"), 0x1234);
 }
 
 void TrainComms::update() {
@@ -45,8 +40,8 @@ void TrainComms::update() {
 
   _assembled.bytes[_currByte] = incomingByte;
 
-  DIAG_DEBUG("assembled: header=0x%02X, value=0x%08lX, crc8=0x%02X",
-             _assembled.fields.header, _assembled.fields.commandValue32, _assembled.fields.crc8);
+  DIAG_DEBUG("assembled: header=0x%02X, value=0x%08lX, crc8=0x%02X", _assembled.fields.header,
+             _assembled.fields.commandValue32, _assembled.fields.crc8);
 
   if (_currByte == 0) {
     if (incomingByte != HeaderByte) {
@@ -80,32 +75,35 @@ void TrainComms::processAssembledData() {
 
   // Capture bits that changed by comparing to the last-received command value using XOR
   Command_t changed;
-  changed.value32 = _command.value32 ^ _lastCommand.value32;
+  changed.value32 = (_command.value32 ^ _lastCommand.value32) & ~(0x00000003UL); // Ignore the command type bits
   DIAG_INFO("Updated command value: 0x%04lX, changed: 0x%04lX", _command, changed);
 
   // If there are any changed values, check each possible one
   if (changed.value32 > 0) {
-    DIAG_DEBUG("Changed command value: 0x%04lX", changed);
-    checkChangedActivateBell(changed);
-    checkChangedActivateTrain(changed);
-    checkChangedActivateCouplers(changed);
-    checkChangedActivateHeadlight(changed);
-    checkChangedSpeedAccel(changed);
-    checkChangedSpareCtrl1(changed);
-    checkChangedSpareCtrl2(changed);
-    checkChangedTrace(changed);
+    if (_command.generic.bits.commandType == CommandType::CtrlCommand) {
+      DIAG_DEBUG("Changed control value: 0x%04lX", changed);
+      checkChangedActivateBell(changed.ctrlCommand);
+      checkChangedActivateTrain(changed.ctrlCommand);
+      checkChangedActivateCouplers(changed.ctrlCommand);
+      checkChangedActivateHeadlight(changed.ctrlCommand);
+      checkChangedTrace(changed.ctrlCommand);
+    } else if (_command.generic.bits.commandType == CommandType::RampCommand) {
+      DIAG_DEBUG("Changed ramp value: 0x%04lX", changed);
+      checkChangedSpeedAccel(changed.rampCommand);
+    } else {
+      DIAG_ERROR("Unknown command type: %d", _command.generic.bits.commandType);
+    }
   }
 
   // Store the current command as the last command value so a change can be detected again
   _lastCommand.value32 = _command.value32;
 }
 
-
 // If here, then either a good header was just received or another byte after header was received
 
-void TrainComms::checkChangedActivateBell(TrainComms::Command_t changed) {
+void TrainComms::checkChangedActivateBell(TrainComms::CtrlCommand_t changed) {
   if (changed.bits.activateBell) {
-    if (_command.bits.activateBell) {
+    if (_command.ctrlCommand.bits.activateBell) {
       DIAG_INFO("Activating bell");
       trainCommsOnActivateBell();
     } else {
@@ -115,9 +113,9 @@ void TrainComms::checkChangedActivateBell(TrainComms::Command_t changed) {
   }
 }
 
-void TrainComms::checkChangedActivateTrain(TrainComms::Command_t changed) {
+void TrainComms::checkChangedActivateTrain(TrainComms::CtrlCommand_t changed) {
   if (changed.bits.activateTrain) {
-    if (_command.bits.activateTrain) {
+    if (_command.ctrlCommand.bits.activateTrain) {
       DIAG_INFO("Activating train");
       trainCommsOnActivateTrain();
     } else {
@@ -127,9 +125,9 @@ void TrainComms::checkChangedActivateTrain(TrainComms::Command_t changed) {
   }
 }
 
-void TrainComms::checkChangedActivateHeadlight(TrainComms::Command_t changed) {
+void TrainComms::checkChangedActivateHeadlight(TrainComms::CtrlCommand_t changed) {
   if (changed.bits.activateHeadlight) {
-    if (_command.bits.activateHeadlight) {
+    if (_command.ctrlCommand.bits.activateHeadlight) {
       DIAG_INFO("Activating Headlight");
       trainCommsOnActivateHeadlight();
     } else {
@@ -139,9 +137,9 @@ void TrainComms::checkChangedActivateHeadlight(TrainComms::Command_t changed) {
   }
 }
 
-void TrainComms::checkChangedActivateCouplers(TrainComms::Command_t changed) {
+void TrainComms::checkChangedActivateCouplers(TrainComms::CtrlCommand_t changed) {
   if (changed.bits.triggerFrontCoupler) {
-    if (_command.bits.triggerFrontCoupler) {
+    if (_command.ctrlCommand.bits.triggerFrontCoupler) {
       DIAG_INFO("Triggering front coupler");
       trainCommsOnTriggerFrontCoupler();
     } else {
@@ -149,7 +147,7 @@ void TrainComms::checkChangedActivateCouplers(TrainComms::Command_t changed) {
     }
   }
   if (changed.bits.triggerRearCoupler) {
-    if (_command.bits.triggerRearCoupler) {
+    if (_command.ctrlCommand.bits.triggerRearCoupler) {
       DIAG_INFO("Triggering rear coupler");
       trainCommsOnTriggerRearCoupler();
     } else {
@@ -158,32 +156,21 @@ void TrainComms::checkChangedActivateCouplers(TrainComms::Command_t changed) {
   }
 }
 
-void TrainComms::checkChangedSpareCtrl1(TrainComms::Command_t changed) {
-  if (changed.bits.spareCtrl1) {
-    DIAG_INFO("SpareCtrl1: %d", _command.bits.spareCtrl1);
-    trainCommsOnSpareCtrl1(_command.bits.spareCtrl1);
+void TrainComms::checkChangedSpeedAccel(TrainComms::RampCommand_t changed) {
+  DIAG_INFO("changed.bits=%ld, changed.bits.accel=%d, changed.bits.speed=%d", changed.value32,
+            changed.bits.accelRpspsQ4, changed.bits.speedRpsQ4);
+  if (changed.bits.accelRpspsQ4 || changed.bits.speedRpsQ4) {
+    DIAG_INFO("Speed: 0x%x, accel: 0x%x", _command.rampCommand.bits.speedRpsQ4, _command.rampCommand.bits.accelRpspsQ4);
+    trainCommsOnSpeedAccelCommand((int16_t)_command.rampCommand.bits.speedRpsQ4,
+                                  (int16_t)_command.rampCommand.bits.accelRpspsQ4);
   }
 }
 
-void TrainComms::checkChangedSpareCtrl2(TrainComms::Command_t changed) {
-  if (changed.bits.spareCtrl2) {
-    DIAG_INFO("SpareCtrl2: %d", _command.bits.spareCtrl2);
-    trainCommsOnSpareCtrl2(_command.bits.spareCtrl2);
-  }
-}
-
-void TrainComms::checkChangedSpeedAccel(TrainComms::Command_t changed) {
-  if (changed.bits.speed || changed.bits.acceleration || changed.bits.directionReverse) {
-    DIAG_INFO("Speed: %d, accel: %d, direction: %s", _command.bits.speed, _command.bits.acceleration, _command.bits.directionReverse == Forward ? "fwd" : "rvs");
-    trainCommsOnSpeedAccelCommand(_command.bits.speed, _command.bits.acceleration, (Direction)_command.bits.directionReverse);
-  }
-}
-
-void TrainComms::checkChangedTrace(TrainComms::Command_t changed) {
-  if (changed.bits.trace) {
-    DIAG_INFO("Trace: 0x%02X", _command.bits.trace);
+void TrainComms::checkChangedTrace(TrainComms::CtrlCommand_t changed) {
+  if (changed.words.trace) {
+    DIAG_INFO("Trace: 0x%02X", _command.ctrlCommand.words.trace);
     EngineController::Trace_t trace;
-    trace.value = changed.bits.trace;
+    trace.value = _command.ctrlCommand.words.trace;
     trainCommsOnTrace(trace);
   }
 }
@@ -197,9 +184,7 @@ void trainCommsOnActivateHeadlight() {}
 void trainCommsOnDeactivateHeadlight() {}
 void trainCommsOnTriggerFrontCoupler() {}
 void trainCommsOnTriggerRearCoupler() {}
-void trainCommsOnSpeedAccelCommand(uint8_t speed, uint8_t accel, TrainComms::Direction direction) {}
-void trainCommsOnSpareCtrl1(uint8_t value) {}
-void trainCommsOnSpareCtrl2(uint8_t value) {}
+void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {}
 void trainCommsOnTrace(EngineController::Trace_t trace) {};
 
 // Define a single instance

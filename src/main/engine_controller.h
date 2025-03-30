@@ -5,19 +5,17 @@
 
 class EngineController {
 public:
-
   typedef union {
     struct {
-      uint8_t trajectory : 1;
-      uint8_t position : 1;
-      uint8_t command : 1;
-      uint8_t error : 1;
-      uint8_t integrator : 1;
-      uint8_t spare : 3;
+      uint16_t trajectory : 1;
+      uint16_t position : 1;
+      uint16_t command : 1;
+      uint16_t error : 1;
+      uint16_t integrator : 1;
+      uint16_t spare : 11;
     } bits;
-    uint8_t value;
+    uint16_t value;
   } Trace_t;
-
 
   EngineController();
   void update();
@@ -26,11 +24,14 @@ public:
   bool isEnabled();
   void setTrace(Trace_t);
 
-    private : bool checkEnabled();
-  void enable();
-  void disable();
+private:
+  bool checkCommandRequest();
+  void enableDrive();
+  void disableDrive();
 
   Trajectory _trajectory;
+  uint8_t _commandRequest;
+  uint8_t _commandResponse;
   bool _enableRequest;
   bool _enableResponse;
   int16_t _speedRequestQ4;
@@ -40,4 +41,4 @@ public:
   Trace_t _trace;
 };
 
-#endif  // ENGINE_CONTROLLER_H
+#endif // ENGINE_CONTROLLER_H

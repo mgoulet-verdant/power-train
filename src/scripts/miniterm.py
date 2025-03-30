@@ -21,6 +21,9 @@ accel = 0
 directionReverse = 0
 trace = 0
 
+# Indicates if the message is a CtrlCommand_t or a RampCommand_t; True means CtrlCommand_t
+controlPayload = True
+
 # Configure serial port
 if len(sys.argv) != 2:
     print("Usage: python miniterm.py <serial_port>")
@@ -155,6 +158,7 @@ def stop_plot():
     print("Plotting complete.")
 
 def getCommandBytes():
+    global controlPayload
     global activateTrain
     global activateBell
     global activateHeadlight
@@ -166,20 +170,25 @@ def getCommandBytes():
     global trace
 
     command = 0
-    command |= activateTrain << 0
-    command |= activateBell << 1
-    command |= activateHeadlight << 2
-    command |= triggerFrontCoupler << 3
-    command |= triggerRearCoupler << 4
-    command |= directionReverse << 5
-    # Two spare bits not used
-    command |= (speed & 0xF) << 8
-    command |= (accel & 0xF) << 12
-    command |= (trace & 0xFF) << 16
+    if controlPayload:
+        command |= (0 & 3) << 0 # 2-bit '0' indicates CtrlCommand_t
+        command |= (activateTrain & 1) << 2
+        command |= (activateBell & 1) << 3
+        command |= (activateHeadlight & 1) << 4
+        command |= (triggerFrontCoupler & 1) << 5
+        command |= (triggerRearCoupler & 1) << 6
+        command |= (trace & 0xFFFF) << 16
+    else:
+        command |= (1 & 3) << 0 # 2-bit '1' indicates RampCommand_t
+        accelbits = int(accel * 16.0) & 0x3FFF
+        command |= accelbits << 2
+        speedbits = int(speed * 16.0) & 0x3FFF
+        command |= speedbits << 16
 
     return command.to_bytes(4, byteorder='little')
 
 def user_input():
+    global controlPayload
     global activateTrain
     global activateBell
     global activateHeadlight
@@ -196,39 +205,45 @@ def user_input():
         command = input().strip()
         if command == 'T':
             activateTrain = 1
+            controlPayload = True
         elif command == 't':
             activateTrain = 0
+            controlPayload = True
         elif command == 'B':
             activateBell = 1
+            controlPayload = True
         elif command == 'b':
             activateBell = 0
+            controlPayload = True
         elif command == 'H':
             activateHeadlight = 1
         elif command == 'h':
+            controlPayload = True
             activateHeadlight = 0
         elif command == 'F':
             triggerFrontCoupler = 1
+            controlPayload = True
         elif command == 'f':
             triggerFrontCoupler = 0
+            controlPayload = True
         elif command == 'R':
             triggerRearCoupler = 1
+            controlPayload = True
         elif command == 'r':
             triggerRearCoupler = 0
+            controlPayload = True
         elif command.startswith('s '):
             try:
-                speed = int(command.split()[1])
+                speed = float(command.split()[1])
+                controlPayload = False
             except ValueError:
                 print("Invalid speed value")
         elif command.startswith('a '):
             try:
-                accel = int(command.split()[1])
+                accel = float(command.split()[1])
+                controlPayload = False
             except ValueError:
                 print("Invalid acceleration value")
-        elif command.startswith('d '):
-            try:
-                directionReverse = int(command.split()[1])
-            except ValueError:
-                print("Invalid direction value")
         elif command == 'P':
             print("Start plotting")
             start_plot();
@@ -238,6 +253,7 @@ def user_input():
         elif command.startswith('trace '):
             try:
                 trace = int(command.split()[1])
+                controlPayload = True
                 print(f"Trace value set to: {trace:#02x}")
             except ValueError:
                 print("Invalid trace value")
