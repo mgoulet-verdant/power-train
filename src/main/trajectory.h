@@ -10,22 +10,26 @@ public:
   void update();
   void updateNew();
 
-  void setTargetSpeed(int16_t targetSpeedQ4);
+  void setTargetSpeed(int16_t targetSpeedRpsQ4);
 
-  void setAccel(uint16_t accelQ0);
+  void setAccel(int16_t accelRpspsQ4);
+
+  int32_t getCurrentSpeedRptQ24() { return _currSpeedRptQ24; }
 
   void reset();
 
-  inline int32_t getPosition() { return _positionQ4; }
+  inline int32_t getPosition() { return _positionQ12; }
 
   inline int32_t getCorrectedPosition() { return _correctedPositionQ4; }
 
 private:
-  int16_t _targetSpeedQ4;
-  uint16_t _accelQ0;
+  int32_t _targetSpeedRptQ24;
+  int32_t _currSpeedRptQ24;
+  int32_t _remainderSpeedRptQ24;
+  int32_t _accelRpsptQ14;
 
   int32_t _remainderErrorSpeedQ32 = 0;
-  int32_t _positionQ4 = 0;
+  int32_t _positionQ12 = 0;
   int32_t _correctedPositionQ4 = 0;
 
   int32_t _currentSpeed;
@@ -44,6 +48,8 @@ private:
    * a week.
    */
   int32_t currPositionRotQ4;
+
+  int32_t _updateCounter;
 };
 
 #endif // TRAJECTORY_H

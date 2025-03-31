@@ -60,8 +60,7 @@ def read_serial():
                             print(f"Plotting tick: {tick}, Values: {values}")
                             data_queue.put((tick, values))
                         else:
-                            print(f"Tick: {tick}, Values: {values}")
-                        
+                            print(f"Tick: {tick}, Values: {values}")    
                     else:
                         print("raw line: ", line)
                 else:

@@ -4,7 +4,7 @@
 
 #define DIAG_PREFIX "Engine: "
 #define DIAG_PLOT_ENABLED
-#define DIAG_LVL DIAG_LVL_DBG
+#define DIAG_LVL DIAG_LVL_DEBUG
 #define DIAG_BUFFER_MODE
 #include "diag.h"
 
@@ -13,8 +13,17 @@
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
-    : _trajectory(), _commandRequest(0), _commandResponse(0), _enableRequest(false), _enableResponse(false),
-      _speedRequestQ4(0), _speedResponseQ4(0), _accelRequestQ0(0), _accelResponseQ0(0), _trace() {
+    : _trajectory(),
+      _commandRequest(0),
+      _commandResponse(0),
+      _enableRequest(false),
+      _enableResponse(false),
+      _speedRequestQ4(0),
+      _speedResponseQ4(0),
+      _accelRequestQ0(0),
+      _accelResponseQ0(0),
+      _trace(),
+      _tick(0) {
   CtrlTimer.initTimer(diagnosticTimer);
 }
 
@@ -24,34 +33,15 @@ void EngineController::update() {
 
     _trajectory.update();
 
-    if (CtrlTimer.schedule(diagnosticTimer, 500) && _trace.value != 0) {
+    if (CtrlTimer.schedule(diagnosticTimer, 100) && _trace.value != 0) {
       // DIAG_INFO("Active");
 
-      DIAG_PLOT("%ld", tick);
-
-      if (_trace.bits.trajectory) {
-        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition());
-      }
-
-      // TODO: These are all fake values
-      if (_trace.bits.position) {
-        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 1);
-      }
-      if (_trace.bits.command) {
-        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 2);
-      }
-      if (_trace.bits.error) {
-        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 3);
-      }
-      if (_trace.bits.integrator) {
-        DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
-      }
-      DIAG_PLOT("\n");
+      doPlot();
     }
 
     // TODO: Update PI controller
 
-    tick++;
+    _tick++;
     return;
   }
 
@@ -62,7 +52,7 @@ void EngineController::update() {
   // }
 
   _trajectory.reset();
-  tick++;
+  tick = 0;
 }
 
 bool EngineController::checkCommandRequest() {
@@ -109,3 +99,34 @@ void EngineController::setTrace(Trace_t trace) { _trace = trace; }
 void EngineController::enableDrive() { DIAG_INFO("TODO: Enabling drive"); }
 
 void EngineController::disableDrive() { DIAG_INFO("TODO: Disabling drive"); }
+
+void EngineController::doPlot() {
+  if (_trace.value == 0) {
+    return;
+  }
+
+  DIAG_PLOT("%ld", _tick);
+
+  if (_trace.bits.trajectoryPosition) {
+    DIAG_PLOT(",%lx", _trajectory.getPosition());
+  }
+
+  if (_trace.bits.trajectorySpeed) {
+    DIAG_PLOT(",%lx", _trajectory.getCurrentSpeedRptQ24());
+  }
+
+  // TODO: These are all fake values
+  if (_trace.bits.position) {
+    DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 1);
+  }
+  if (_trace.bits.command) {
+    DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 2);
+  }
+  if (_trace.bits.error) {
+    DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 3);
+  }
+  if (_trace.bits.integrator) {
+    DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
+  }
+  DIAG_PLOT("\n");
+}

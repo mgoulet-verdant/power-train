@@ -3,10 +3,15 @@
 #include "train_comms.h"
 
 #define DIAG_PREFIX "Comms: "
-#define DIAG_LVL DIAG_LVL_DBG
+#define DIAG_LVL DIAG_LVL_DEBUG
 #include "diag.h"
 
-TrainComms::TrainComms() : _currByte(0), _assembled(), _command(), _lastCommand(), _crc8() {}
+TrainComms::TrainComms()
+    : _currByte(0),
+      _assembled(),
+      _command(),
+      _lastCommand(),
+      _crc8() {}
 
 void TrainComms::begin(uint32_t baud) {
   Serial.begin(baud);

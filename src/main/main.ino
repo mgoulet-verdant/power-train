@@ -54,12 +54,20 @@ void setup() {
   bell.begin(100, 400);
 
   // Trajectory t;
-  // t.setTargetSpeed(2047);
-  // for (long i = 0; i < 1024L * 60; i++) {
-  // t.update();
-  //   if ((i % 1000) == 0) {
-  //     DIAG_INFO("i: ");
-  //   }
+  // t.setTargetSpeed(1.0 * 16);
+  // t.setAccel(1.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
+  // }
+  // t.setTargetSpeed(4.0 * 16);
+  // t.setAccel(8.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
+  // }
+  // t.setTargetSpeed(1.0 * 16);
+  // t.setAccel(1.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
   // }
   // DIAG_INFO("positionQ4          = %ld", t.getPosition());
   // DIAG_INFO("correctedPositionQ4 = %ld", t.getCorrectedPosition());

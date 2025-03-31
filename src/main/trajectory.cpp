@@ -14,27 +14,43 @@
 // hold a Q12 speed value (28-9=19 => 19+12=31 => max Q-value for a signed number)
 const int32_t ErrorFactorQ28 = CONTROLLER_TIMER_ERROR_FACTOR(28);
 
-Trajectory::Trajectory() : _targetSpeedQ4(0), _remainderErrorSpeedQ32(0), _positionQ4(0), _correctedPositionQ4(0) {
+Trajectory::Trajectory()
+    : _updateCounter(0),
+      _targetSpeedRptQ24(0),
+      _currSpeedRptQ24(0),
+      _remainderSpeedRptQ24(0),
+      _accelRpsptQ14(0),
+      _remainderErrorSpeedQ32(0),
+      _positionQ12(0),
+      _correctedPositionQ4(0) {
   DIAG_INFO("errorFactorQ28=%ld", ErrorFactorQ28);
 }
 
-void Trajectory::setTargetSpeed(int16_t targetSpeedQ4) {
-  _targetSpeedQ4 = targetSpeedQ4;
-  DIAG_INFO("Set target speed to %d", targetSpeedQ4);
+void Trajectory::setTargetSpeed(int16_t targetSpeedRpsQ4) {
+  // Rot/sec Q4 is the same as rot/tick Q14
+  _targetSpeedRptQ24 = ((int32_t)targetSpeedRpsQ4) << 10;
+  DIAG_INFO("Set target speed to 0x%x", _targetSpeedRptQ24);
 }
 
-void Trajectory::setAccel(uint16_t accelQ0) { _accelQ0 = accelQ0; }
+void Trajectory::setAccel(int16_t accelRpspsQ4) {
+  // Rot/sec/sec Q4 is the same as rot/sec/tick Q14
+  _accelRpsptQ14 = (int32_t)accelRpspsQ4;
+  DIAG_INFO("Set target accel to 0x%x", _accelRpsptQ14);
+}
 
 void Trajectory::reset() {
-  _targetSpeedQ4 = 0;
-  _accelQ0 = 0U;
-  _positionQ4 = 0L;
+  _updateCounter = 0;
+  _targetSpeedRptQ24 = 0L;
+  _currSpeedRptQ24 = 0L;
+  _remainderSpeedRptQ24 = 0L;
+  _accelRpsptQ14 = 0L;
+  _positionQ12 = 0L;
   _correctedPositionQ4 = 0L;
   _remainderErrorSpeedQ32 = 0L;
 }
 
-#if 0
-void Trajectory::updateNew() {
+#if 1
+void Trajectory::update() {
   // Regarding speed:
   //   - External speed request is -Q3
   //   - Every bit of speed command is 3 bits of speed, e.g. speed request of 16 == 128.
@@ -52,29 +68,40 @@ void Trajectory::updateNew() {
   //   - External accel value rot/sec/sec -Q3: 15 => 16 => 128 rot/sec/sec
   //   - Accel value rot/sec/sec Q0: 0 => 8 => ~20 seconds to get to 5000 RPM
 
-  // Q10 ticks/sec, so rptQ22 = rpsQ12
-  int32_t currPositionRotQ22 = _currPositionRotQ12 << 10;
-  currPositionRotQ22 += _currSpeedRpsQ12;
-  _currPositionRotQ12 = (currPositionRotQ22 + (1UL << 9)) >> 10;
+  // NOTE: Because time-base is 1024 Hz, any unit/sec in Q4 is the same as unit/tick Q14, so Q4 rps (rot/sec) is the
+  // same as Q14 rps/tick, or Q4 rpsps (rot/sec/sec) is the same as Q14 rpsps/tick.
 
-  int32_t accelRpsptQ10 = _accelRpspsQ0;
-  int32_t accelRpsptQ12 = accelRpsptQ10 << 2;
-
-  int32_t targetSpeedRptQ22 = _targetSpeedRpsQ12;
-  if (targetSpeedRptQ22 > 0 && currSpeedRptQ22 < targetSpeedRptQ22) {
-    currSpeedRptQ22 += accelRpsptQ22;
-    if (currSpeedRptQ22 > targetSpeedRptQ22) {
-      currSpeedRptQ22 = targetSpeedRptQ22;
+  if (_targetSpeedRptQ24 > 0 && _currSpeedRptQ24 < _targetSpeedRptQ24) {
+    _currSpeedRptQ24 += _accelRpsptQ14;
+    if (_currSpeedRptQ24 > _targetSpeedRptQ24) {
+      _currSpeedRptQ24 = _targetSpeedRptQ24;
     }
-  } else if (_currentSpeedRpsQ12 > targetSpeedRpsQ12) {
-    _currSpeedRpsQ12 -= accelRpsptQ22;
-    if (_currSpeedRpsQ12 < targetSpeedRptQ22) {
-      _currSpeedRpsQ12 = targetSpeedRptQ22;
+  } else if (_currSpeedRptQ24 > _targetSpeedRptQ24) {
+    _currSpeedRptQ24 -= _accelRpsptQ14;
+    if (_currSpeedRptQ24 < _targetSpeedRptQ24) {
+      _currSpeedRptQ24 = _targetSpeedRptQ24;
     }
   }
+
+  // Compute the immediate speed (dv/dt) by downshifting from Q24 to Q12 and rounding. Incorporate the accumulated
+  // remainder which allows the Q12 position accumulator to effectively have Q24 resolution with quantization "resets".
+  int32_t diffRotQ12 = (_remainderSpeedRptQ24 + _currSpeedRptQ24 + (1L << 11)) >> 12;
+
+  // Accumulate the remaining Q24 position that was lost in the downshift to Q12. This is a "carry" that will be
+  // accounted for in the next run.
+  _remainderSpeedRptQ24 += _currSpeedRptQ24 - (diffRotQ12 << 12);
+
+  _positionQ12 += diffRotQ12;
+
+  DIAG_DEBUG("% 6ld: curr=0x%lx, target=0x%lx, accel=0x%lx, pos=0x%lx, diff=0x%lx, remainer=%ld", _updateCounter,
+             _currSpeedRptQ24, _targetSpeedRptQ24, _accelRpsptQ14, _positionQ12, diffRotQ12, _remainderSpeedRptQ24);
+
+  _updateCounter++;
 }
+
 #endif
 
+#if 0
 void Trajectory::update() {
   // Compute the immediate error in speed; maxing out the resolution
   const int32_t errorSpeedQ32 = ((int32_t)_targetSpeedQ4) * ErrorFactorQ28;
@@ -109,3 +136,4 @@ void Trajectory::update() {
   DIAG_DEBUG("accumSpeedQ4           = % Bld", _accumSpeedQ4);
   DIAG_DEBUG("accumCorrectedSpeedQ4  = % Bld", _accumCorrectedSpeedQ4);
 }
+#endif // 0
