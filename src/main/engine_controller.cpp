@@ -18,10 +18,10 @@ EngineController::EngineController()
       _commandResponse(0),
       _enableRequest(false),
       _enableResponse(false),
-      _speedRequestQ4(0),
-      _speedResponseQ4(0),
-      _accelRequestQ0(0),
-      _accelResponseQ0(0),
+      _speedRequestRpsQ4(0),
+      _speedResponseRpsQ4(0),
+      _accelRequestRpspsQ4(0),
+      _accelResponseRpspsQ4(0),
       _trace(),
       _tick(0) {
   CtrlTimer.initTimer(diagnosticTimer);
@@ -47,10 +47,6 @@ void EngineController::update() {
 
   CtrlTimer.initTimer(diagnosticTimer);
 
-  // if (CtrlTimer.schedule(diagnosticTimer, 1000)) {
-  //   DIAG_INFO("Inactive");
-  // }
-
   _trajectory.reset();
   tick = 0;
 }
@@ -63,22 +59,29 @@ bool EngineController::checkCommandRequest() {
       disableDrive();
     }
     _enableResponse = _enableRequest;
-    _speedResponseQ4 = _speedRequestQ4;
-    _accelResponseQ0 = _accelRequestQ0;
-    DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseQ4, _accelResponseQ0);
+    _speedResponseRpsQ4 = _speedRequestRpsQ4;
+    _accelResponseRpspsQ4 = _accelRequestRpspsQ4;
+    DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseRpsQ4, _accelResponseRpspsQ4);
 
-    _trajectory.setTargetSpeed(_speedResponseQ4);
-    _trajectory.setAccel(_accelResponseQ0);
+    _trajectory.setTargetSpeed(_speedResponseRpsQ4);
+    _trajectory.setAccel(_accelResponseRpspsQ4);
     _commandResponse = _commandRequest;
   }
   return _enableResponse;
 }
 
-void EngineController::requestEnable(int16_t speedQ4, uint16_t accelQ0) {
-  DIAG_INFO("Requesting to enable drive: %d/%d", speedQ4, accelQ0);
+void EngineController::requestRamp(int16_t speedRpsQ4, uint16_t accelRpspsQ4) {
+  DIAG_INFO("Requesting to ramp drive: 0x%x/0x%x", speedRpsQ4, accelRpspsQ4);
+  _speedRequestRpsQ4 = speedRpsQ4;
+  _accelRequestRpspsQ4 = accelRpspsQ4;
+  _commandRequest++;
+  POLL_UNTIL(_commandResponse == _commandRequest);
+  DIAG_INFO("Enabled drive response: %d", _commandResponse);
+}
+
+void EngineController::requestEnable() {
+  DIAG_INFO("Requesting to enable drive");
   _enableRequest = true;
-  _speedRequestQ4 = speedQ4;
-  _accelRequestQ0 = accelQ0;
   _commandRequest++;
   POLL_UNTIL(_commandResponse == _commandRequest);
   DIAG_INFO("Enabled drive response: %d", _commandResponse);
@@ -87,8 +90,8 @@ void EngineController::requestEnable(int16_t speedQ4, uint16_t accelQ0) {
 void EngineController::requestDisable() {
   DIAG_INFO("Requesting to disable drive");
   _enableRequest = false;
-  _speedRequestQ4 = 0;
-  _accelRequestQ0 = 0;
+  _speedRequestRpsQ4 = 0;
+  _accelRequestRpspsQ4 = 0;
   _commandRequest++;
   POLL_UNTIL(_commandResponse == _commandRequest);
   DIAG_INFO("Disabled drive response: %d", _commandResponse);

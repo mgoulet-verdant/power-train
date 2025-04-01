@@ -20,7 +20,8 @@ public:
 
   EngineController();
   void update();
-  void requestEnable(int16_t speedQ4, uint16_t accelQ0);
+  void requestRamp(int16_t speedRpsQ4, uint16_t accelRpspsQ4);
+  void requestEnable();
   void requestDisable();
   bool isEnabled();
   void setTrace(Trace_t);
@@ -36,10 +37,10 @@ private:
   uint8_t _commandResponse;
   bool _enableRequest;
   bool _enableResponse;
-  int16_t _speedRequestQ4;
-  int16_t _speedResponseQ4;
-  uint16_t _accelRequestQ0;
-  uint16_t _accelResponseQ0;
+  int16_t _speedRequestRpsQ4;
+  int16_t _speedResponseRpsQ4;
+  uint16_t _accelRequestRpspsQ4;
+  uint16_t _accelResponseRpspsQ4;
   Trace_t _trace;
   uint32_t _tick;
 };

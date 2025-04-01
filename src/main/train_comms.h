@@ -72,7 +72,7 @@ public:
   } Command_t;
 
   typedef union {
-    uint8_t bytes[sizeof(Command_t)];
+    uint8_t bytes[sizeof(Command_t) + 2];
     struct {
       uint8_t header : 8;
       uint32_t commandValue32 : 32;

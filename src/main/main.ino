@@ -88,6 +88,7 @@ void setup() {
 }
 
 void loop() {
+#if 1
   Comms.update();
   bell.update();
 #ifndef NO_HEARTBEAT
@@ -95,6 +96,7 @@ void loop() {
 #endif // NO_HEARTBEAT
 
   processBufferedSerial();
+#endif // 1
 }
 
 #ifndef NO_HEARTBEAT
@@ -111,6 +113,11 @@ void trainCommsOnActivateBell() { bell.activate(); }
 
 void trainCommsOnDeactivateBell() { bell.deactivate(); }
 
+void trainCommsOnActivateTrain() {
+  DIAG_INFO("Activate train");
+  engineController.requestEnable();
+}
+
 void trainCommsOnDeactivateTrain() {
   DIAG_INFO("Deactivate train");
   engineController.requestDisable();
@@ -122,7 +129,7 @@ void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
 
   DIAG_INFO("g_targetSpeedRpsQ4=0x%x, g_targetAccelRpspsQ4=0x%x", g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 
-  engineController.requestEnable(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
+  engineController.requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
 void trainCommsOnTrace(EngineController::Trace_t trace) { engineController.setTrace(trace); }
