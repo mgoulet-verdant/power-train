@@ -5,11 +5,77 @@ import crc8
 import matplotlib.pyplot as plt
 import re
 import queue
+from command import Command, CommandParameter
 
+class CommandContext:
+    def __init__(self):
+        self.all_commands = [
+            Command("enable", "Enables or disables the train", [CommandParameter("activate", (0, 1), 0)], action=self.indicate_control_command),
+            Command("bell", "Activates or deactivates the bell", [CommandParameter("activate", (0, 1), 0)], action=self.indicate_control_command),
+            Command("headlight", "Activates or deactivates the headlight", [CommandParameter("activate", (0, 1), 0)], action=self.indicate_control_command),
+            Command("front", "Triggers or resets the front coupler", [CommandParameter("trigger", (0, 1), 0)], action=self.indicate_control_command),
+            Command("rear", "Triggers or resets the rear coupler", [CommandParameter("trigger", (0, 1), 0)], action=self.indicate_control_command),
+            Command("trace", "Enables tracing of any of 16 values", [CommandParameter("trace", (0, 65536), 0)], action=self.indicate_control_command),
+            Command("ramp", "Commands the train speed and acceleration from the current speed and position", [CommandParameter("speed", (-128.0, 128.0), 0), CommandParameter("accel", (-512.0, 512.0), 0)], action=self.indicate_ramp_command),
+            Command("sleep", "Flushes all commands sent up until now and executes a blocking delay", [CommandParameter("ms", (0, 1000000), 0)], action=self.handle_sleep),
+            Command("plot", "Starts a plot data acquisition stream", [CommandParameter("start_stop", (0, 1), 0)], action=self.handle_plot),
+            Command("?", "Prints this help", [], action=self.handle_help),
+            Command("q", "Exits the miniterm", [], action=self.handle_quit),
+            Command("~", "Toggles verbose print-tracing of the plot data being acquired or not", [], action=self.handle_print_trace),
+        ]
+        self.control_command = False
+        self.ramp_command = False
+        self.print_trace = False
+
+    def get_command(self, command_name):
+        for command in self.all_commands:
+            if command.name == command_name:
+                return command
+        raise ValueError(f"Command '{command_name}' not found.")
+
+    def handle_help(self, _):
+        print("Commands:")
+        print("  enable <0|1> - Activate (1) or deactivate (0) the train")
+        print("  bell <0|1> - Activate (1) or deactivate (0) the bell")
+        print("  headlight <0|1> - Activate (1) or deactivate (0) the headlight")
+        print("  front <0|1> - Trigger (1) or reset (0) the front coupler")
+        print("  rear <0|1> - Trigger (1) or reset (0) the rear coupler")
+        print("  ramp <speed [-128.0, 128.0]> <accel [-512.0, 512.0]> - Set speed and acceleration")
+        print("  trace <value [0, 65536]> - Set trace value (bitmask)")
+        print("  sleep <ms [0, 1000000]> - Pause execution for the specified milliseconds")
+        print("  plot <0|1> - Start (1) or stop (0) plotting")
+        print("  ~ - Toggle print trace")
+        print("  ? - Print this help message")
+        print("  q - Quit")
+
+    def indicate_control_command(self, _):
+        self.control_command = True
+
+    def indicate_ramp_command(self, _):
+        self.ramp_command = True
+    
+    def handle_sleep(self, ms):
+        print(f"Sleeping for {ms} ms...")
+        threading.Event().wait(ms / 1000.0)
+        print(f"Done sleeping for {ms} ms")
+
+    def handle_plot(self, start_stop):
+        # TODO
+        pass
+
+    def handle_print_trace(self, _):
+        pass
+    
+    def handle_quit(self, _):
+        global running
+        running = False
+
+command_context = CommandContext()
 
 running = True
 plotting = False
 data_queue = queue.Queue()
+
 
 activateTrain = 0
 activateBell = 0
@@ -207,7 +273,6 @@ def user_input():
     global running
     global trace
 
-    """Get hex input from user asynchronously and send as binary."""
     while running:
         raw_input = input().strip()
         commands = raw_input.split(";")
@@ -218,6 +283,34 @@ def user_input():
         except ValueError as e:
             print(f"Error processing command(s): {raw_input}: {e}")
             help()
+
+def user_input2():
+    global command_context
+
+    while running:
+        raw_input = input().strip()
+        individual_command = raw_input.split(";")
+        try:
+            for cmd in command_context.all_commands:
+                if cmd.extract_from_command(individual_command[0]):
+                    cmd.invoke()
+            
+            #send_commands2()
+        except ValueError as e:
+            print(f"Error processing command(s): {raw_input}: {e}")
+            help()
+
+
+    for cmd in command_specs:
+        print(cmd.help)
+
+    cmd = Command("ramp", [CommandParameter("speed", (-128.0, 128.0), 0), CommandParameter("accel", (-512.0, 512.0), 0)])
+    cmd.extract_from_command("ramp 10 1")
+    print(f"Command: {cmd.name}, values: {cmd.values}")
+    speed = cmd.get_value("speed")
+    accel = cmd.get_value("accel")
+    bad = cmd.get_value("bad")
+    
 
 def process_single_command(command):
     global controlPayload
@@ -276,7 +369,7 @@ def process_single_command(command):
     if get_command_values(command, 'sleep', command_values, [(0, 1000000)], ["ms"]):
         # Use sleep as a flush-point for whatever commands have been made so far
         send_commands()
-        
+        # Perform the blocking sleep
         ms = command_values[0]
         print(f"Sleeping for {ms} ms...")
         threading.Event().wait(ms / 1000.0)
@@ -306,81 +399,12 @@ def process_single_command(command):
     print("Unknown command. Type '?' for help.")
 
 
-
-    # if command.startswith('enable'):
-    #     activateTrain = get_command_value(command, 'enable')
-    #     controlPayload = True
-    # elif command.startswith('bell'):
-
-    #     cmd_parts = command.split()
-    #     if len(cmd_parts) != 2:
-    #         print("Invalid bell command. Usage: bell <value>")
-    #         return
-    #     try:
-    #         bell_value = int(command.split()[1])
-    #         if bell_value not in [0, 1]:
-    #             print("Invalid bell value. Use 0 or 1.")
-    #             return
-    #         activateBell = bell_value
-    #         controlPayload = True
-    #     except ValueError:
-    #         print("Invalid bell value. Use 0 or 1.")
-    # elif command == 'b':
-    #     activateBell = 0
-    #     controlPayload = True
-    # elif command == 'H':
-    #     activateHeadlight = 1
-    # elif command == 'h':
-    #     controlPayload = True
-    #     activateHeadlight = 0
-    # elif command == 'F':
-    #     triggerFrontCoupler = 1
-    #     controlPayload = True
-    # elif command == 'f':
-    #     triggerFrontCoupler = 0
-    #     controlPayload = True
-    # elif command == 'R':
-    #     triggerRearCoupler = 1
-    #     controlPayload = True
-    # elif command == 'r':
-    #     triggerRearCoupler = 0
-    #     controlPayload = True
-    # elif command.startswith('ramp'):
-    #     cmd_parts = command.split()
-    #     if len(cmd_parts) != 3 and len(cmd_parts) != 2:
-    #         print("Invalid ramp command. Usage: ramp <speed> [<accel>]")
-    #         return
-    #     try:
-    #         speed = float(command.split()[1])
-    #         if len(cmd_parts) == 3:
-    #             # If acceleration is provided, use it
-    #             accel = float(command.split()[2])
-    #         rampPayload = True
-    #     except ValueError:
-    #         print("Invalid speed or acceleration value: " + ValueError)
-    # elif command.startswith('plot'):
-    #     plot_cmd = command.split()[1]
-    #     if (plot_cmd == "start"):
-    #         start_plot()
-    #     elif (plot_cmd == "stop"):
-    #         stop_plot()
-    #     else:
-    #         print("Invalid plot command. Use 'plot start' or 'plot stop'")
-    #         help()
-    # elif command.startswith('trace '):
-    #     try:
-    #         trace = int(command.split()[1])
-    #         controlPayload = True
-    #         print(f"Trace value set to: {trace:#02x}")
-    #     except ValueError:
-    #         print("Invalid trace value")
-
 def get_command_values(command, filtered_command, value_ref, ranges, params=None):
     """Extract the values for the command. If the command starts with the filtered command, then extract the values
     to the right of the command. Return True if the values are valid and filtered, otherwise return False. 
     The actual values are returned via the value_ref parameter. The cardinality of the ranges array dictates how many 
     values are expected. If the ranges contain floats, the returned values are converted to floats; otherwise, they 
-    are converted to ints."""
+    are converted to ints. Range checking is performed on all values according to the ranges provided."""
     
     if not command.startswith(filtered_command):
         return False
@@ -431,56 +455,19 @@ def send_payload_bytes(bytes):
     bytes += crc_value
     print(f"Packet bytes (big endian) = {bytes[::-1].hex().upper()}")
     ser.write(bytes)
-    # hex_input = input().strip()
-    # if len(hex_input) == 2:  # Ensure exactly 2 hex characters
-    #     binary_data = hex_to_bytes(hex_input)
-    #     if binary_data:
-    #         ser.write(binary_data)
-    #         #print(f"[Sent] {hex_input.upper()}")
-    # else:
-#     print("Please enter exactly 2 hex characters (e.g., 'A5').")
-
-
-def help():
-    print("Commands:")
-    print("  T - Activate train")
-    print("  t - Deactivate train")
-    print("  B - Activate bell")
-    print("  b - Deactivate bell")
-    print("  H - Activate headlight")
-    print("  h - Deactivate headlight")
-    print("  F - Trigger front coupler")
-    print("  f - Reset front coupler")
-    print("  R - Trigger rear coupler")
-    print("  r - Reset rear coupler")
-    print("  s <speed> - Set speed")
-    print("  a <accel> - Set acceleration")
-    print("  d <dir> - Set direction")
-    print("  P - Start plotting")
-    print("  p - Stop plotting")
-    print("  trace <value> - Set trace value")
-    print("  ? - Print this help message")
-    print("  q - Quit")
 
 def main():
     global running
 
-    # filter_line("hello")
-    # exit()
-    # Start serial reading thread
     serial_thread = threading.Thread(target=read_serial)
     serial_thread.start()
 
     print("Starting serial monitor. Type two-digit hex values and then hit Enter to send (e.g., '1A').")
     print("Press Ctrl+C to exit.")
 
-    # plt.plot([1, 2, 3, 4], [100, 200, 300, 400])
-    # plt.ylabel('some numbers')
-    # plt.show()
-
-
     try:
-        user_input()  # Runs in main thread to handle input
+        #user_input()  # Runs in main thread to handle input
+        user_input2()
     except KeyboardInterrupt:
         print("\nExiting...")
         running = False
