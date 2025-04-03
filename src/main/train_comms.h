@@ -100,7 +100,8 @@ private:
   uint8_t _currByte;
   Payload_t _assembled;
   Command_t _command;
-  Command_t _lastCommand;
+  Command_t _lastControlCommand;
+  Command_t _lastRampCommand;
   CRC8 _crc8;
 };
 

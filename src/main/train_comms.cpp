@@ -10,7 +10,8 @@ TrainComms::TrainComms()
     : _currByte(0),
       _assembled(),
       _command(),
-      _lastCommand(),
+      _lastControlCommand(),
+      _lastRampCommand(),
       _crc8() {}
 
 void TrainComms::begin(uint32_t baud) {
@@ -78,30 +79,48 @@ bool TrainComms::isAssembledDataValid() {
 void TrainComms::processAssembledData() {
   _command.value32 = _assembled.fields.commandValue32;
 
+  CommandType commandType = (CommandType)_command.generic.bits.commandType;
+
   // Capture bits that changed by comparing to the last-received command value using XOR
   Command_t changed;
-  changed.value32 = (_command.value32 ^ _lastCommand.value32) & ~(0x00000003UL); // Ignore the command type bits
+  Command_t lastCommand;
+
+  switch (commandType) {
+    case CommandType::CtrlCommand:
+      lastCommand = _lastControlCommand;
+      break;
+    case CommandType::RampCommand:
+      lastCommand = _lastRampCommand;
+      break;
+    default:
+      DIAG_ERROR("Unknown command type: %d", commandType);
+      return;
+  }
+
+  changed.value32 = (_command.value32 ^ lastCommand.value32) & ~(0x00000003UL); // Ignore the command type bits
   DIAG_INFO("Updated command value: 0x%04lX, changed: 0x%04lX", _command, changed);
 
   // If there are any changed values, check each possible one
   if (changed.value32 > 0) {
-    if (_command.generic.bits.commandType == CommandType::CtrlCommand) {
+    if (commandType == CommandType::CtrlCommand) {
       DIAG_DEBUG("Changed control value: 0x%04lX", changed);
       checkChangedActivateBell(changed.ctrlCommand);
       checkChangedActivateTrain(changed.ctrlCommand);
       checkChangedActivateCouplers(changed.ctrlCommand);
       checkChangedActivateHeadlight(changed.ctrlCommand);
       checkChangedTrace(changed.ctrlCommand);
-    } else if (_command.generic.bits.commandType == CommandType::RampCommand) {
+      // Store the current command as the last control command value so a change can be detected again
+      _lastControlCommand.value32 = _command.value32;
+    } else if (commandType == CommandType::RampCommand) {
       DIAG_DEBUG("Changed ramp value: 0x%04lX", changed);
       checkChangedSpeedAccel(changed.rampCommand);
+      // Store the current command as the last ramp command value so a change can be detected again
+      _lastRampCommand.value32 = _command.value32;
     } else {
+      // Impossible; already checked
       DIAG_ERROR("Unknown command type: %d", _command.generic.bits.commandType);
     }
   }
-
-  // Store the current command as the last command value so a change can be detected again
-  _lastCommand.value32 = _command.value32;
 }
 
 // If here, then either a good header was just received or another byte after header was received

@@ -29,13 +29,13 @@ Trajectory::Trajectory()
 void Trajectory::setTargetSpeed(int16_t targetSpeedRpsQ4) {
   // Rot/sec Q4 is the same as rot/tick Q14
   _targetSpeedRptQ24 = ((int32_t)targetSpeedRpsQ4) << 10;
-  DIAG_INFO("Set target speed to 0x%x", _targetSpeedRptQ24);
+  DIAG_INFO("Set target speed to 0x%lx", _targetSpeedRptQ24);
 }
 
 void Trajectory::setAccel(int16_t accelRpspsQ4) {
   // Rot/sec/sec Q4 is the same as rot/sec/tick Q14
   _accelRpsptQ14 = (int32_t)accelRpspsQ4;
-  DIAG_INFO("Set target accel to 0x%x", _accelRpsptQ14);
+  DIAG_INFO("Set target accel to 0x%lx", _accelRpsptQ14);
 }
 
 void Trajectory::reset() {
