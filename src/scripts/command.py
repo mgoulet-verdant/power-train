@@ -57,7 +57,7 @@ class Command:
     def extract_from_command(self, command: str):
         cmd_parts = command.split()
 
-        if not cmd_parts[0].startswith(self.name):
+        if len(cmd_parts) == 0 or not cmd_parts[0].startswith(self.name):
             return False
 
         if len(cmd_parts) != len(self.params) + 1:

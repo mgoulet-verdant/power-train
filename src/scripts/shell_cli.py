@@ -7,6 +7,7 @@ import serial
 from command_processor import CommandProcessor
 from plotter import Plotter
 
+# trace 3; plot 1; enable 1; ramp 10 1; sleep 11000; enable 0; plot 0
 # trace 3; plot 1; enable 1; sleep 100; ramp 10 1; sleep 1000; ramp 10 3; sleep 1000; ramp 10 1; sleep 10000; ramp 0 10; sleep 2000; enable 0; plot 0
 
 
