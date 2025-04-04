@@ -1,6 +1,8 @@
 import queue
+
 import matplotlib.pyplot as plt
 from command import Command
+
 
 class Plotter:
     def __init__(self, trace_command: Command):
@@ -61,8 +63,9 @@ class Plotter:
             except queue.Empty:
                 break
 
-        print(f"Trace Flags - Trajectory: {trajectory_enabled}, Position: {position_enabled}, Command: {command_enabled}, Error: {error_enabled}, Integrator: {integrator_enabled}")
-        
+        print(
+            f"Trace Flags - Trajectory: {trajectory_enabled}, Position: {position_enabled}, Command: {command_enabled}, Error: {error_enabled}, Integrator: {integrator_enabled}")
+
         # Plot the data after exiting the loop
         plt.figure()
         if trajectory_enabled:
@@ -75,7 +78,7 @@ class Plotter:
             plt.plot(timestamps, error_values, label="Error")
         if integrator_enabled:
             plt.plot(timestamps, integrator_values, label="Integrator")
-        #plt.plot(timestamps, v1_values, label="v1")
+        # plt.plot(timestamps, v1_values, label="v1")
         # plt.plot(timestamps, v2_values, label="v2")
         # plt.plot(timestamps, v3_values, label="v3")
         plt.xlabel("Time (ms)")

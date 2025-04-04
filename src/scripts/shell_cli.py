@@ -1,13 +1,14 @@
-import threading
-import serial
-import sys
-import crc8
 import re
+import sys
+import threading
 
+import crc8
+import serial
 from command_processor import CommandProcessor
 from plotter import Plotter
 
 # trace 3; plot 1; enable 1; sleep 100; ramp 10 1; sleep 1000; ramp 10 3; sleep 1000; ramp 10 1; sleep 10000; ramp 0 10; sleep 2000; enable 0; plot 0
+
 
 class ShellCli:
     def __init__(self, serial_port):
@@ -15,7 +16,7 @@ class ShellCli:
         self.print_trace = False
         self.command_processor = CommandProcessor()
         self.plotter = Plotter(self.command_processor.get_command("trace"))
-        self.command_processor.handle_sleep = self.handle_sleep
+        self.command_processor.sleep_handler = self.handle_sleep
         self.command_processor.plot_handler = self.handle_plot
         self.command_processor.print_trace_handler = self.handle_print_trace
         self.command_processor.quit_handler = self.handle_quit
@@ -80,11 +81,11 @@ class ShellCli:
                     if line.endswith('\n'):
                         buffer = buffer[len(line):]
                         line = line.strip()
-                        #print(" -> raw line: ", line)
+                        # print(" -> raw line: ", line)
                         tick, values = self.filter_line(line)
                         if (tick is not None) and (values is not None):
                             if (self.plotter.plotting):
-                                #print("raw plot line: ", line)
+                                # print("raw plot line: ", line)
                                 if self.print_trace:
                                     print(f"Plotting: {tick}: {values}")
                                 self.plotter.add_data(tick, values)
@@ -95,11 +96,11 @@ class ShellCli:
                             print(line)
                     else:
                         buffer = line
-                #print(data.decode('utf-8'), end='')  # Print as string with no newline
+                # print(data.decode('utf-8'), end='')  # Print as string with no newline
 
     def filter_line(self, line):
         """Convert serial lines into plot data."""
-        #line = "123, 456, 789"
+        # line = "123, 456, 789"
         pattern = re.compile(r"(?P<tick>[\da-fA-F]+)(?P<values>(\s*,\s*-?[\da-fA-F]+)+)")
         match = pattern.match(line)
         if match is not None:
@@ -118,12 +119,12 @@ class ShellCli:
                         if cmd.extract_from_command(individual_command):
                             cmd.invoke()
                             break
-                
+
                 self.send_commands()
             except ValueError as e:
                 print(f"Error processing command(s): {raw_input}: {e}")
                 self.command_processor.help()
-        
+
     def send_commands(self):
         bytes = self.command_processor.get_control_command_bytes()
         self.send_payload_bytes(bytes) if bytes else None
@@ -139,4 +140,3 @@ class ShellCli:
         bytes += crc_value
         print(f"Packet bytes (big endian) = {bytes[::-1].hex().upper()}")
         self.ser.write(bytes)
-
