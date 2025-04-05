@@ -15,7 +15,6 @@ const uint32_t fatPeriodAmsTicks = 128UL + 128UL + periodAmsTicks;
 // Conversion factor from "fat" pulses to regular pulses is 4095 over the "fat" 4351
 const uint32_t pulseFactorQ17 = (periodAmsTicks << 17) / fatPeriodAmsTicks;
 
-
 Ams5600Encoder::Ams5600Encoder()
   : _interruptPin(0),
     _fatOnTimeTicks(0),
@@ -23,7 +22,7 @@ Ams5600Encoder::Ams5600Encoder()
     _fatOffTimeStartTicks(0) {
 }
 
-void Ams5600Encoder::begin(uint8_t interruptPin) {
+void Ams5600Encoder::init(uint8_t interruptPin) {
   DIAG_INFO("Initializing interrupt pin %d", interruptPin);
 
   _interruptPin = interruptPin;
@@ -37,17 +36,17 @@ void Ams5600Encoder::setupTimer1() {
   // The AMS5600 runs at 920 Hz. If the timer1 is allowed to run at 16 MHz, this provides about 17400
   // timer ticks per AMS tick, which does not overflow and provides great resolution.
 
-  noInterrupts();  // Disable global interrupts while configuring the HW
+  noInterrupts(); // Disable global interrupts while configuring the HW
 
-  TCCR1A = 0;            // Normal mode, free-running
-  TCCR1B = (1 << CS10);  // Prescaler = 1 => 16 MHz
-  TCNT1 = 0;             // Reset Timer1 Counter
+  TCCR1A = 0;           // Normal mode, free-running
+  TCCR1B = (1 << CS10); // Prescaler = 1 => 16 MHz
+  TCNT1 = 0;            // Reset Timer1 Counter
 
-  interrupts();  // Reenable global interrupts
+  interrupts(); // Reenable global interrupts
 }
 
 void Ams5600Encoder::rawIsrHandler() {
-  Ams5600.isrHandler();
+  instance().isrHandler();
 }
 
 void Ams5600Encoder::isrHandler() {
@@ -121,4 +120,4 @@ uint16_t Ams5600Encoder::computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPe
   return (uint16_t)(absPositionAmsQ12 & 0xFFF);
 }
 
-Ams5600Encoder Ams5600;
+// Ams5600Encoder Ams5600;

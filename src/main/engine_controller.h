@@ -19,6 +19,8 @@ public:
   } Trace_t;
 
   EngineController();
+
+  void init();
   void update();
   void requestRamp(int16_t speedRpsQ4, uint16_t accelRpspsQ4);
   void requestEnable();
@@ -33,6 +35,7 @@ private:
   void doPlot();
 
   Trajectory _trajectory;
+
   uint8_t _commandRequest;
   uint8_t _commandResponse;
   bool _enableRequest;

@@ -13,18 +13,21 @@
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
-    : _trajectory(),
-      _commandRequest(0),
-      _commandResponse(0),
-      _enableRequest(false),
-      _enableResponse(false),
-      _speedRequestRpsQ4(0),
-      _speedResponseRpsQ4(0),
-      _accelRequestRpspsQ4(0),
-      _accelResponseRpspsQ4(0),
-      _trace(),
-      _tick(0) {
-  CtrlTimer.initTimer(diagnosticTimer);
+  : _trajectory(),
+    _commandRequest(0),
+    _commandResponse(0),
+    _enableRequest(false),
+    _enableResponse(false),
+    _speedRequestRpsQ4(0),
+    _speedResponseRpsQ4(0),
+    _accelRequestRpspsQ4(0),
+    _accelResponseRpspsQ4(0),
+    _trace(),
+    _tick(0) {
+  ControllerTimer::initTimer(diagnosticTimer);
+}
+
+void EngineController::init() {
 }
 
 void EngineController::update() {
@@ -33,7 +36,7 @@ void EngineController::update() {
 
     _trajectory.update();
 
-    if (CtrlTimer.schedule(diagnosticTimer, 100) && _trace.value != 0) {
+    if (ControllerTimer::schedule(diagnosticTimer, 100) && _trace.value != 0) {
       // DIAG_INFO("Active");
 
       doPlot();
@@ -45,7 +48,7 @@ void EngineController::update() {
     return;
   }
 
-  CtrlTimer.initTimer(diagnosticTimer);
+  ControllerTimer::initTimer(diagnosticTimer);
 
   _trajectory.reset();
   tick = 0;
@@ -97,11 +100,17 @@ void EngineController::requestDisable() {
   DIAG_INFO("Disabled drive response: %d", _commandResponse);
 }
 
-void EngineController::setTrace(Trace_t trace) { _trace = trace; }
+void EngineController::setTrace(Trace_t trace) {
+  _trace = trace;
+}
 
-void EngineController::enableDrive() { DIAG_INFO("TODO: Enabling drive"); }
+void EngineController::enableDrive() {
+  DIAG_INFO("TODO: Enabling drive");
+}
 
-void EngineController::disableDrive() { DIAG_INFO("TODO: Disabling drive"); }
+void EngineController::disableDrive() {
+  DIAG_INFO("TODO: Disabling drive");
+}
 
 void EngineController::doPlot() {
   if (_trace.value == 0) {

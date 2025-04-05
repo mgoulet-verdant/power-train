@@ -1,12 +1,12 @@
-#include "simple_printf.h"
 #include "diag_lvl.h"
+#include "simple_printf.h"
 
-#include "train_comms.h"
 #include "ams5600.h"
-#include "controller_timer.h"
 #include "bell.h"
-#include "trajectory.h"
+#include "controller_timer.h"
 #include "engine_controller.h"
+#include "train_comms.h"
+#include "trajectory.h"
 
 #define DIAG_PREFIX "Main: "
 // #define DIAG_NO_AUTO_NEWLINE
@@ -27,6 +27,8 @@ uint16_t heartbeatTimer = 0;
 #define IN2 7
 #define ENA 5
 #define STANDBY 4
+
+const uint8_t EncoderInterruptPin = 8;
 
 Bell bell(13, true);
 Trajectory trajectory;
@@ -49,8 +51,8 @@ void mySlowHandler() {
 void setup() {
 
   Comms.begin(115200);
-  Ams5600.begin(2);
-  CtrlTimer.begin(myFastHandler, mySlowHandler);
+  Ams5600Encoder::instance().init(EncoderInterruptPin);
+  ControllerTimer::instance().init(myFastHandler, mySlowHandler);
   bell.begin(100, 400);
 
   // Trajectory t;
@@ -109,9 +111,13 @@ void heartbeat() {
 }
 #endif // NO_HEARTBEAT
 
-void trainCommsOnActivateBell() { bell.activate(); }
+void trainCommsOnActivateBell() {
+  bell.activate();
+}
 
-void trainCommsOnDeactivateBell() { bell.deactivate(); }
+void trainCommsOnDeactivateBell() {
+  bell.deactivate();
+}
 
 void trainCommsOnActivateTrain() {
   DIAG_INFO("Activate train");
@@ -132,7 +138,9 @@ void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
   engineController.requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
-void trainCommsOnTrace(EngineController::Trace_t trace) { engineController.setTrace(trace); }
+void trainCommsOnTrace(EngineController::Trace_t trace) {
+  engineController.setTrace(trace);
+}
 
 void processBufferedSerial() {
   char buf[64];

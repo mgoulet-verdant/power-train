@@ -18,7 +18,6 @@
 
 #define MS_TO_TICKS(ms) ((ms) * (CONTROLLER_TIMER_TARGET_SLOW_FREQ / 1000U))
 
-
 typedef void (*ControllerTimerHandler_t)();
 
 typedef uint16_t Timer_t;
@@ -26,10 +25,12 @@ typedef uint16_t Timer_t;
 class ControllerTimer {
 
 public:
+  static inline ControllerTimer& instance() {
+    static ControllerTimer instance;
+    return instance;
+  }
 
-  ControllerTimer();
-
-  void begin(ControllerTimerHandler_t fastHandler, ControllerTimerHandler_t slowHandler);
+  void init(ControllerTimerHandler_t fastHandler, ControllerTimerHandler_t slowHandler);
 
   inline uint16_t ticks() {
     noInterrupts();
@@ -38,28 +39,28 @@ public:
     return copySlowTicks;
   }
 
-  bool schedule(Timer_t& timer, uint16_t delayTicks);
-
-  void wait(Timer_t& timer, uint16_t delayTicks);
-
-  void initTimer(Timer_t& timer, uint16_t delayTicks = 0);
-
   bool slowTriggered();
 
   void handler();
 
-  bool isExpired(Timer_t timer);
+  static bool schedule(Timer_t& timer, uint16_t delayTicks);
+
+  static void wait(Timer_t& timer, uint16_t delayTicks);
+
+  static void initTimer(Timer_t& timer, uint16_t delayTicks = 0);
+
+  static bool isExpired(Timer_t timer);
+
+private:
+  ControllerTimer();
 
   uint8_t _currFastTicks;
   uint32_t _fastHandlerRequest;
   uint32_t _fastHandlerResponse;
   uint16_t _slowTicks;
 
-
   ControllerTimerHandler_t _fastHandler;
   ControllerTimerHandler_t _slowHandler;
 };
-
-extern ControllerTimer CtrlTimer;
 
 #endif CONTROLLER_TIMER_H
