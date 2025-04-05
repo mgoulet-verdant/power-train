@@ -1,6 +1,10 @@
 #ifndef SIMPLE_PRINTF_H
 #define SIMPLE_PRINTF_H
 
+#include <WString.h>
+#include <stdarg.h>
+#include <Stream.h>
+
 // Optionally disable padding - Saves >600 bytes on Nano
 //#define SIMPLE_PRINTF_NO_PAD
 
@@ -43,6 +47,36 @@
  * tokens need to carefully align with the actual parameters you pass in. Use of the `diag` interface allows
  * you to disable all printouts for production code, which decreases the risk of bugs.
  */
- int simplePrintf(const char* fmt, ...);
+int simplePrintf(const char* fmt, ...);
+int simplePrintf(const __FlashStringHelper* ffmt, ...);
 
-#endif // SIMPLE_PRINTF
+/**
+ * Just like simplePrinf, except data is streamed into a memory buffer so that it can be read out using
+ * simplePrintReadBuf
+ */
+int simplePrintfBuf(const char* fmt, ...);
+int simplePrintfBuf(const __FlashStringHelper* ffmt, ...);
+
+/**
+ * Direct-string output
+ */
+int simplePrint(const char* str);
+int simplePrint(const __FlashStringHelper* fstr);
+
+/**
+ * Just like simplePrint variants, except data is streamed into a memory buffer so that it can be read out using 
+ * simplePrintReadBuf
+ */
+int simplePrintBuf(const char* str);
+int simplePrintBuf(const __FlashStringHelper* fstr);
+
+/**
+ * Function for reading any data that was written using the buffering methods.
+ */
+size_t simplePrintReadBuf(char* buf, size_t bufSize);
+size_t simplePrintFlushBuf(Stream& stream);
+
+void simplePrintBufDump();
+
+
+#endif  // SIMPLE_PRINTF

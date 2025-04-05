@@ -1,0 +1,23 @@
+Arduino Nano Pin   ATmega328P Pin   Port/Bit   Special Function      App Function
+D0 (RX)            2                PD0        UART RX               -
+D1 (TX)            3                PD1        UART TX               -
+D2                 4                PD2        INT0                  -
+D3 (PWM)           5                PD3        INT1, OC2B, PWM       -
+D4                 6                PD4                              -
+D5 (PWM)           11               PD5        OC0B, T1, PWM         -
+D6 (PWM)           12               PD6        OC0A, AIN0, PWM       -
+D7                 13               PD7        AIN1                  -
+D8 (ICP1)          14               PB0        ICP1 (Input Capture)  -
+D9 (PWM)           15               PB1        OC1A, PWM             -
+D10 (PWM, SS)      16               PB2        OC1B, SS, PWM         -
+D11 (PWM, MOSI)    17               PB3        MOSI, OC2A, PWM       -
+D12 (MISO)         18               PB4        MISO                  -
+D13 (SCK, LED)     19               PB5        SCK                   -
+A0                 23               PC0        ADC0                  -
+A1                 24               PC1        ADC1                  -
+A2                 25               PC2        ADC2                  -
+A3                 26               PC3        ADC3                  -
+A4 (SDA)           27               PC4        ADC4, SDA (I²C)       -
+A5 (SCL)           28               PC5        ADC5, SCL (I²C)       -
+A6                 19               ADC6       (Only Analog)         -
+A7                 22               ADC7       (Only Analog)         -

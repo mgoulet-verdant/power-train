@@ -1,6 +1,6 @@
-#include <Arduino.h>
 #include "bell.h"
 #include "controller_timer.h"
+#include <Arduino.h>
 
 #define DIAG_PREFIX "Bell: "
 #define DIAG_LVL DIAG_LVL_INFO
@@ -14,7 +14,8 @@ Bell::Bell(int bellPin, bool activeHigh)
     _activated(false),
     _lastActivated(false),
     _bellTimer(0),
-    _bellState(BellState::Off) {}
+    _bellState(BellState::Off) {
+}
 
 void Bell::begin(uint16_t bellOnMs, uint16_t bellOffMs) {
   _bellOnTicks = MS_TO_TICKS(bellOnMs);
@@ -37,7 +38,7 @@ void Bell::activate() {
   if (_activated != _lastActivated) {
     DIAG_INFO("Activating bell: %u/%u", _bellOnTicks, _bellOffTicks);
     _bellState = BellState::On;
-    CtrlTimer.initTimer(_bellTimer, _bellOnTicks);
+    ControllerTimer::initTimer(_bellTimer, _bellOnTicks);
   }
   _lastActivated = _activated;
 }
@@ -57,29 +58,29 @@ void Bell::update() {
   }
 
   switch (_bellState) {
-    case BellState::Off:
-      // The bell is currently off
-      if (CtrlTimer.schedule(_bellTimer, _bellOnTicks)) {
-        // The off-time schedule expired, and has now been reset to the on-time amount
-        DIAG_DEBUG("on");
-        // Turn on the bell and set the state to On
-        on();
-        _bellState = BellState::On;
-      } else {
-        off();
-      }
-      break;
-    case BellState::On:
-      // The bell is currently on
-      if (CtrlTimer.schedule(_bellTimer, _bellOffTicks)) {
-        // The on-time schedule expired, and has now been reset to the off-time amount
-        DIAG_DEBUG("off");
-        // Turn off the bell and set the state to Off
-        off();
-        _bellState = BellState::Off;
-      } else {
-        on();
-      }
-      break;
+  case BellState::Off:
+    // The bell is currently off
+    if (ControllerTimer::schedule(_bellTimer, _bellOnTicks)) {
+      // The off-time schedule expired, and has now been reset to the on-time amount
+      DIAG_DEBUG("on");
+      // Turn on the bell and set the state to On
+      on();
+      _bellState = BellState::On;
+    } else {
+      off();
+    }
+    break;
+  case BellState::On:
+    // The bell is currently on
+    if (ControllerTimer::schedule(_bellTimer, _bellOffTicks)) {
+      // The on-time schedule expired, and has now been reset to the off-time amount
+      DIAG_DEBUG("off");
+      // Turn off the bell and set the state to Off
+      off();
+      _bellState = BellState::Off;
+    } else {
+      on();
+    }
+    break;
   }
 }

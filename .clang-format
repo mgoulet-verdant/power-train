@@ -1,0 +1,24 @@
+BasedOnStyle: LLVM
+AllowShortEnumsOnASingleLine: false
+IndentWidth: 2 # Arduino uses 2 spaces for indentation
+TabWidth: 2 # Tab width matches indentation
+UseTab: Never # Use spaces instead of tabs
+AllowShortIfStatementsOnASingleLine: true # Allow short if statements on one line
+ColumnLimit: 120
+SpaceBeforeParens: ControlStatements # Space before parentheses in control statements
+PointerAlignment: Right # Align pointers to the right (e.g., int* ptr)
+IndentCaseLabels: true # Indent case labels in switch statements
+AlignConsecutiveAssignments: false # Do not align assignments
+AlignTrailingComments: true # Align trailing comments
+SortIncludes: false # Do not sort include statements
+BraceWrapping:
+  AfterStruct: False
+  AfterClass: False
+  AfterUnion: False
+  AfterEnum: True
+  BeforeElse: true
+  AfterFunction: true
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
+PackConstructorInitializers: Never

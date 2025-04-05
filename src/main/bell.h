@@ -1,8 +1,8 @@
+#include "Arduino.h"
 
 class Bell {
 
 public:
-
   Bell(int bellPin, bool activeHigh);
 
   void begin(uint16_t bellOnMs, uint16_t bellOffMs);
@@ -14,7 +14,6 @@ public:
   void update();
 
 private:
-
   uint8_t _bellPin;
 
   bool _activeHigh;

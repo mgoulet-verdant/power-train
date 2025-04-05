@@ -1,14 +1,15 @@
-//#include <LibPrintf.h>
-#include "simple_printf.h"
 #include "diag_lvl.h"
+#include "simple_printf.h"
 
-#include "train_comms.h"
 #include "ams5600.h"
-#include "controller_timer.h"
 #include "bell.h"
+#include "controller_timer.h"
+#include "engine_controller.h"
+#include "train_comms.h"
+#include "trajectory.h"
 
 #define DIAG_PREFIX "Main: "
-//#define DIAG_NO_AUTO_NEWLINE
+// #define DIAG_NO_AUTO_NEWLINE
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
@@ -27,7 +28,14 @@ uint16_t heartbeatTimer = 0;
 #define ENA 5
 #define STANDBY 4
 
+const uint8_t EncoderInterruptPin = 8;
+
 Bell bell(13, true);
+Trajectory trajectory;
+EngineController engineController;
+
+int16_t g_targetSpeedRpsQ4 = 0;
+int16_t g_targetAccelRpspsQ4 = 0;
 
 void myFastHandler() {
   myFastTicks++;
@@ -36,14 +44,35 @@ void myFastHandler() {
 
 void mySlowHandler() {
   mySlowTicks++;
+  engineController.update();
   // TODO: Invoke the position-loop PI controller
 }
 
 void setup() {
+
   Comms.begin(115200);
-  Ams5600.begin(2);
-  CtrlTimer.begin(myFastHandler, mySlowHandler);
-  bell.begin(1000, 500);
+  Ams5600Encoder::instance().init(EncoderInterruptPin);
+  ControllerTimer::instance().init(myFastHandler, mySlowHandler);
+  bell.begin(100, 400);
+
+  // Trajectory t;
+  // t.setTargetSpeed(1.0 * 16);
+  // t.setAccel(1.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
+  // }
+  // t.setTargetSpeed(4.0 * 16);
+  // t.setAccel(8.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
+  // }
+  // t.setTargetSpeed(1.0 * 16);
+  // t.setAccel(1.0 * 16);
+  // for (long i = 0; i < 1024; i++) {
+  //   t.update();
+  // }
+  // DIAG_INFO("positionQ4          = %ld", t.getPosition());
+  // DIAG_INFO("correctedPositionQ4 = %ld", t.getCorrectedPosition());
 
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
@@ -61,22 +90,26 @@ void setup() {
 }
 
 void loop() {
+#if 1
   Comms.update();
   bell.update();
 #ifndef NO_HEARTBEAT
   heartbeat();
 #endif // NO_HEARTBEAT
+
+  processBufferedSerial();
+#endif // 1
 }
 
 #ifndef NO_HEARTBEAT
 void heartbeat() {
   if (CtrlTimer.schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
-    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks, mySlowTicks);
+    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks,
+              mySlowTicks);
     heartbeatCount++;
   }
 }
 #endif // NO_HEARTBEAT
-
 
 void trainCommsOnActivateBell() {
   bell.activate();
@@ -87,36 +120,60 @@ void trainCommsOnDeactivateBell() {
 }
 
 void trainCommsOnActivateTrain() {
-  DIAG_INFO("TODO: Activate train");
+  DIAG_INFO("Activate train");
+  engineController.requestEnable();
 }
 
 void trainCommsOnDeactivateTrain() {
-  DIAG_INFO("TODO: Deactivate train");
+  DIAG_INFO("Deactivate train");
+  engineController.requestDisable();
 }
 
-void trainCommsOnSpareCtrl1(uint8_t value) {
-  DIAG_INFO("TODO: Spare control 1: %d", value);
+void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
+  g_targetSpeedRpsQ4 = speedRpsQ4;
+  g_targetAccelRpspsQ4 = accelRpspsQ4;
+
+  DIAG_INFO("g_targetSpeedRpsQ4=0x%x, g_targetAccelRpspsQ4=0x%x", g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
+
+  engineController.requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
-void trainCommsOnSpareCtrl2(uint8_t value) {
-  DIAG_INFO("TODO: Spare control 2: %d", value);
+void trainCommsOnTrace(EngineController::Trace_t trace) {
+  engineController.setTrace(trace);
 }
 
-void trainCommsOnSpeedCommand(uint8_t speed) {
-  uint8_t pwmValue = speed << 4;
-  DIAG_INFO("Setting speed to 0x%X", pwmValue);
-  analogWrite(ENA, pwmValue);
-}
+void processBufferedSerial() {
+  char buf[64];
+  size_t amount = simplePrintFlushBuf(Serial);
 
-void trainCommsOnDirection(uint8_t directionRvs) {
-  DIAG_INFO("Direction reverse: %d", directionRvs);
-  if (directionRvs == 0) {
-    // Forward
-    digitalWrite(IN1, 0);
-    digitalWrite(IN2, 1);
-  } else {
-    // Reverse
-    digitalWrite(IN1, 1);
-    digitalWrite(IN2, 0);
-  }
+#if 0
+  char buf[256];
+  uint32_t i = 0;
+  do
+  {
+    simplePrintBuf("AAAAbbbbCCCCddd");
+    size_t readSize = simplePrintReadBuf(buf, sizeof(buf) - 1);
+    buf[readSize] = 0;
+    simplePrintf("%ld: Read %d: [%s]\n", i, readSize, buf);
+    if (readSize != 1) { //|| i == 15) {
+      simplePrintBufDump();
+      while(1);
+    }
+    //delay(100);
+    if (Serial.available())
+    {
+      char b = Serial.read();
+      simplePrintf("pause");
+      do {
+
+        if (Serial.available()) {
+          b = Serial.read();
+          simplePrintf("Resuming\n");
+          break;
+        }
+      } while(true);
+    }
+    i++;
+  }while (true);
+#endif // 0
 }
