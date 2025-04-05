@@ -1,0 +1,180 @@
+//This the all inclusive Engine Controller as of 3/16/25
+//This program was created for the ENGINE CONTROLLER usig an arduino nano
+//Modified 3/15/25 to include sound busy 
+//Modified 3/16/25 adding PWM headlight and standby control(STBY)
+#include <JQ6500_Serial.h>
+#include <SoftwareSerial.h>
+#include <Wire.h>
+#define AS5600_ADDRESS 0x36  // I2C address for AS5600
+#define STATUS_REG 0xB
+#define CONF_REG_LOW 0x8
+#define CONF_REG_HI 0x7
+
+uint8_t readAS5600Register(uint8_t reg) {
+  Wire.beginTransmission(AS5600_ADDRESS);
+  Wire.write(reg);
+  Wire.endTransmission();
+
+  Wire.requestFrom(AS5600_ADDRESS, 1);
+  if (Wire.available()) {
+    uint8_t val = Wire.read();
+    //printf("Read I2C value 0x%x (%d)\n", val, val);
+    return val;
+  }
+}
+void writeAS5600Register(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(AS5600_ADDRESS);
+  Wire.write(reg);
+  Wire.write(value);
+  Wire.endTransmission();
+}
+//Motor pins
+int ena = 5;
+int in1 = 6;
+int in2 = 7;
+int stby = 12;
+const byte PWM = 8;
+int busy = A7;
+uint8_t actualSpeed = 15;  //Start up speed
+#define INVERSE_LOGIC false
+SoftwareSerial mySwSerial(2, 9, INVERSE_LOGIC);
+
+uint8_t incomingByte;  //engine
+uint8_t targetSpeed = 0;
+uint8_t i = 0;
+void setup() {
+  Serial.begin(9600);
+  mySwSerial.begin(9600);
+  //mySwSerial1.begin(9600);
+  Wire.begin();
+
+  // mySwSerial.write(0x7E);
+  // mySwSerial.write(0x02);
+  // mySwSerial.write(0x0d);
+  // mySwSerial.write(0xEF);
+
+  writeAS5600Register(CONF_REG_LOW, 0xE0);
+  //writeAS5600Register(CONF_REG_LOW, 0xC0);
+  writeAS5600Register(CONF_REG_HI, 0x00);
+
+  pinMode(ena, OUTPUT);
+  pinMode(in1, OUTPUT);
+  pinMode(in2, OUTPUT);
+  pinMode(A0, OUTPUT);  //tone1`
+  pinMode(A1, OUTPUT);  //tone2
+  pinMode(A2, OUTPUT);  //tone3
+  pinMode(A3, OUTPUT);  //tone4
+  pinMode(8, INPUT);
+  pinMode(busy, INPUT);
+
+  digitalWrite(A0, LOW);
+  digitalWrite(A1, LOW);
+  digitalWrite(A2, LOW);
+  digitalWrite(A3, LOW);
+  digitalWrite(stby, HIGH);
+  digitalWrite(A0, LOW);
+  digitalWrite(A1, LOW);
+  digitalWrite(A2, LOW);
+  digitalWrite(A3, LOW);
+}
+void loop() {
+
+  if (mySwSerial.available() > 0) {
+    incomingByte = mySwSerial.read();
+    Serial.print(" incomingdata ");
+    Serial.println(incomingByte, HEX);
+    uint8_t SpeedNibble = incomingByte & 0x0f;
+    targetSpeed = (SpeedNibble * 5);  //Speed Knob setting
+  }
+
+  Serial.print("targetSpeed =");
+  Serial.println(targetSpeed, HEX);
+
+  if (actualSpeed < targetSpeed) {
+    if (busy < 10) {
+      digitalWrite(A0, HIGH);
+      delay(300);
+      digitalWrite(A0, LOW);
+    }
+    actualSpeed = (actualSpeed + 1);  //Accel ramp
+    Serial.print("actualSpeed =");
+    Serial.println(actualSpeed, HEX);
+
+    while(actualSpeed < targetSpeed){
+      i = i + 1;
+    }
+
+  } else if (actualSpeed > targetSpeed) {
+    if (busy < 10) {
+      digitalWrite(A3, HIGH);
+      delay(300);
+      digitalWrite(A3, LOW);
+    }
+    actualSpeed = (actualSpeed - 1);  //Deccel ramp
+    Serial.print("actualSpeed =");
+    Serial.println(actualSpeed, HEX);
+  }
+  analogWrite(ena, actualSpeed);  //actualSpeed
+
+  uint8_t DirectionNibble = incomingByte & 0x80;
+  uint8_t Direction = (DirectionNibble >> 7);
+  if (Direction > 0) {
+    digitalWrite(in2, HIGH);  // Direction set
+    digitalWrite(in1, LOW);
+  }
+  if (Direction < 1) {
+    digitalWrite(in1, HIGH);  // Direction set
+    digitalWrite(in2, LOW);
+  }
+  uint8_t FunctionsNib = incomingByte & 0x70;
+  uint8_t Functions = (FunctionsNib >> 4);
+
+  busy = analogRead(A7);
+  Serial.print("busy ");
+  Serial.println(busy, DEC);
+
+  if (Functions == 0x01) {
+    if (busy < 10) {
+      digitalWrite(A0, HIGH);
+      delay(300);
+      digitalWrite(A0, LOW);
+    }
+  }
+  if (Functions == 0x02) {
+    if (busy < 10) {
+      digitalWrite(A1, HIGH);
+      delay(1000);
+      digitalWrite(A1, LOW);
+    }
+  }
+  if (Functions == 0x03) {
+    if (busy < 10) {
+      digitalWrite(A2, HIGH);
+      delay(1000);
+      digitalWrite(A2, LOW);
+    }
+  }
+  if (Functions == 0x04) {
+    if (busy < 10) {
+      digitalWrite(A3, HIGH);
+      delay(300);
+      digitalWrite(A3, LOW);
+    }
+  }
+  uint8_t statusReg = readAS5600Register(STATUS_REG) & 0x38;
+  uint8_t confReg = readAS5600Register(CONF_REG_LOW);
+
+  unsigned long pulseVal = pulseIn(8, HIGH, 1000000L);
+  Serial.print("PWM ");
+  Serial.println(pulseVal);
+
+  // if (pulseVal > 100) {
+  //   i = i + 1;
+  //   Serial.print("i = ");
+  //   Serial.println(i);
+  // }
+
+
+
+  delay(1000);
+}
