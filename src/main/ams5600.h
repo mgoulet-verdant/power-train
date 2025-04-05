@@ -34,14 +34,15 @@ public:
     interrupts();
   }
 
-private:
+  // private:
   Ams5600Encoder();
 
   static void rawIsrHandler();
 
   void isrHandler();
 
-  void setupTimer1();
+  void setupTimer1_Edge();
+  void setupTimer1_ICP();
 
   uint8_t _interruptPin;
 

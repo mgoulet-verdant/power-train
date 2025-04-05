@@ -1,6 +1,9 @@
+#include <Wire.h>
+
 #include "diag_lvl.h"
 #define DIAG_LVL DIAG_LVL_INFO
 #define DIAG_PREFIX "Ams5600Encoder: "
+#define DIAG_BUFFER_MODE
 #include "diag.h"
 
 #include "ams5600.h"
@@ -15,6 +18,30 @@ const uint32_t fatPeriodAmsTicks = 128UL + 128UL + periodAmsTicks;
 // Conversion factor from "fat" pulses to regular pulses is 4095 over the "fat" 4351
 const uint32_t pulseFactorQ17 = (periodAmsTicks << 17) / fatPeriodAmsTicks;
 
+#define AS5600_ADDRESS 0x36 // I2C address for AS5600
+#define STATUS_REG 0xB
+#define CONF_REG_LOW 0x8
+#define CONF_REG_HI 0x7
+
+uint8_t readAS5600Register(uint8_t reg) {
+  Wire.beginTransmission(AS5600_ADDRESS);
+  Wire.write(reg);
+  Wire.endTransmission();
+
+  Wire.requestFrom(AS5600_ADDRESS, 1);
+  if (Wire.available()) {
+    uint8_t val = Wire.read();
+    // printf("Read I2C value 0x%x (%d)\n", val, val);
+    return val;
+  }
+}
+void writeAS5600Register(uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(AS5600_ADDRESS);
+  Wire.write(reg);
+  Wire.write(value);
+  Wire.endTransmission();
+}
+
 Ams5600Encoder::Ams5600Encoder()
   : _interruptPin(0),
     _fatOnTimeTicks(0),
@@ -23,17 +50,41 @@ Ams5600Encoder::Ams5600Encoder()
     _waveForm() {
 }
 
+int isrCounter = 0;
+int timer1Value = 0;
+// void myIsrHandler() {
+
+//   isrCounter++;
+// }
+
 void Ams5600Encoder::init(uint8_t interruptPin) {
   DIAG_INFO("Initializing interrupt pin %d", interruptPin);
 
-  _interruptPin = interruptPin;
+  Wire.begin();
+  writeAS5600Register(CONF_REG_LOW, 0xE0);
+  // writeAS5600Register(CONF_REG_LOW, 0xC0);
+  writeAS5600Register(CONF_REG_HI, 0x00);
 
-  setupTimer1();
+  delay(100);
+  uint8_t statusReg = readAS5600Register(STATUS_REG) & 0x38;
+  uint8_t confReg = readAS5600Register(CONF_REG_LOW);
+  DIAG_INFO("Status reg: 0x%x, Conf reg: 0x%x", statusReg, confReg);
 
-  attachInterrupt(digitalPinToInterrupt(interruptPin), Ams5600Encoder::rawIsrHandler, CHANGE);
+  _interruptPin = 3; // interruptPin;
+
+  // setupTimer1_Edge();
+  setupTimer1_ICP();
+
+  // attachInterrupt(digitalPinToInterrupt(_interruptPin), myIsrHandler, CHANGE);
+  // attachInterrupt(digitalPinToInterrupt(_interruptPin), Ams5600Encoder::rawIsrHandler, CHANGE);
 }
 
-void Ams5600Encoder::setupTimer1() {
+void Ams5600Encoder::setupTimer1_Edge() {
+
+  // Configure pin D8 (ICP1) as input
+  pinMode(8, INPUT);
+  pinMode(3, INPUT);
+
   // The AMS5600 runs at 920 Hz. If the timer1 is allowed to run at 16 MHz, this provides about 17400
   // timer ticks per AMS tick, which does not overflow and provides great resolution.
 
@@ -46,14 +97,65 @@ void Ams5600Encoder::setupTimer1() {
   interrupts(); // Reenable global interrupts
 }
 
+void Ams5600Encoder::setupTimer1_ICP() {
+  // The AMS5600 runs at 920 Hz. If the timer1 is allowed to run at 16 MHz, this provides about 17400
+  // timer ticks per AMS tick, which does not overflow and provides great resolution.
+
+  // Configure pin D8 (ICP1) as input
+  pinMode(8, INPUT);
+
+  noInterrupts(); // Disable global interrupts while configuring the HW
+
+  TCCR1A = 0;            // Normal mode, free-running
+  TCCR1B =               //(1 << ICNC1) | // Enable Input Capture Noise Canceler
+      (1 << ICES1) |     // Capture on rising edge (set to 0 for falling edge)
+      (1 << CS10);       // Prescaler = 1 => 16 MHz
+                         //(1 << CS10);       // Prescaler = 8 => 2 MHz
+  TIMSK1 = (1 << ICIE1); // Enable Input Capture interrupt
+  TCNT1 = 0;             // Reset Timer1 Counter
+
+  interrupts(); // Reenable global interrupts
+}
+
+uint16_t risingEdgeTime = 0;
+uint16_t fallingEdgeTime = 0;
+uint16_t lastTimer1Value = 0;
+
+// ISR for Timer1 Input Capture
+ISR(TIMER1_CAPT_vect) {
+
+  static bool isRisingEdge = true;
+  timer1Value = ICR1; // Read the captured value from the Input Capture Register
+  uint16_t delta = timer1Value - lastTimer1Value;
+  lastTimer1Value = timer1Value;
+  // TCNT1 = 0;          // Reset Timer1 Counter
+
+  if (isRisingEdge) {
+    risingEdgeTime = delta;  // Store the time of the rising edge
+    TCCR1B &= ~(1 << ICES1); // Switch to capture on falling edge
+  } else {
+    fallingEdgeTime = delta; // Store the time of the falling edge
+    TCCR1B |= (1 << ICES1);  // Switch back to capture on rising edge
+  }
+
+  isRisingEdge = !isRisingEdge; // Toggle the edge detection state
+
+  //  captureFlag = true;   // Set the flag to indicate a capture event
+  isrCounter++;
+}
+
 void Ams5600Encoder::rawIsrHandler() {
   instance().isrHandler();
 }
 
+int mjgflag = 0;
+
 void Ams5600Encoder::isrHandler() {
+
   // Get the current timestamp ASAP
   uint16_t nowTicks = TCNT1;
-  uint16_t nowTicsUs = micros();
+  isrCounter++;
+  // uint16_t nowTicsUs = micros();
 
   // Sample the pin so we can tell if it is a rising or falling edge
   int pinState = digitalRead(_interruptPin);
@@ -74,9 +176,9 @@ void Ams5600Encoder::isrHandler() {
     uint16_t fatOffTimeTicks = nowTicks - _fatOffTimeStartTicks;
     uint16_t fatPeriodTicks = _fatOnTimeTicks + fatOffTimeTicks;
 
-    _absAngleQ12 = computeAbsAngle(_fatOnTimeTicks, fatPeriodTicks);
+    //_absAngleQ12 = computeAbsAngle(_fatOnTimeTicks, fatPeriodTicks);
 
-    setWaveForm({_fatOnTimeTicks, fatPeriodTicks, _absAngleQ12});
+    // setWaveForm({_fatOnTimeTicks, fatPeriodTicks, _absAngleQ12});
 
     // Set the beginning of the next ON-time period to "now"
     _fatOnTimeStartTicks = nowTicks;

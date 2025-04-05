@@ -89,7 +89,23 @@ void setup() {
 #endif // NO_HEARTBEAT
 }
 
+int foo = 0;
+extern int isrCounter;
+extern int timer1Value;
+
+extern uint16_t risingEdgeTime;
+extern uint16_t fallingEdgeTime;
+
 void loop() {
+  int myTimer1Value;
+  noInterrupts();
+  myTimer1Value = timer1Value;
+  interrupts();
+
+  // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, Ams5600Encoder::instance()._fatOnTimeTicks);
+  // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, timer1Value);
+  DIAG_INFO("isrCounter=%d, risingEdgeTime=%u, fallingEdgeTime=%u", isrCounter, risingEdgeTime, fallingEdgeTime);
+  delay(1000);
 #if 1
   Comms.update();
   bell.update();
@@ -103,8 +119,8 @@ void loop() {
 
 #ifndef NO_HEARTBEAT
 void heartbeat() {
-  if (CtrlTimer.schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
-    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, CtrlTimer.ticks(), myFastTicks,
+  if (ControllerTimer::schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
+    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, ControllerTimer::instance().ticks(), myFastTicks,
               mySlowTicks);
     heartbeatCount++;
   }
@@ -119,8 +135,10 @@ void trainCommsOnDeactivateBell() {
   bell.deactivate();
 }
 
+extern int mjgflag;
 void trainCommsOnActivateTrain() {
   DIAG_INFO("Activate train");
+  mjgflag = 1;
   engineController.requestEnable();
 }
 

@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#define CONTROLLER_TIMER_TARGET_FAST_FREQ 10240U
+#define CONTROLLER_TIMER_TARGET_FAST_FREQ 1024U
 #define CONTROLLER_TIMER_TARGET_SLOW_FREQ 1024U
 
 // The theoretical number of base ticks (running at 2 MHz) per every 10240 Hz
