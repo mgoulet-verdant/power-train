@@ -20,7 +20,10 @@ class Plotter:
             TraceItem("Position", 2, False, 12),
             TraceItem("Command", 3, True),
             TraceItem("Error", 4, True),
-            TraceItem("Integrator", 5, True)
+            TraceItem("Integrator", 5, True),
+            TraceItem("EncoderTOn", 8, False),
+            TraceItem("EncoderPeriod", 9, False),
+            TraceItem("EncoderPosition", 10, True, 12)
         ]
 
     def add_data(self, tick, values):

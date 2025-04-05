@@ -19,7 +19,8 @@ Ams5600Encoder::Ams5600Encoder()
   : _interruptPin(0),
     _fatOnTimeTicks(0),
     _fatOnTimeStartTicks(0),
-    _fatOffTimeStartTicks(0) {
+    _fatOffTimeStartTicks(0),
+    _waveForm() {
 }
 
 void Ams5600Encoder::init(uint8_t interruptPin) {
@@ -74,6 +75,8 @@ void Ams5600Encoder::isrHandler() {
     uint16_t fatPeriodTicks = _fatOnTimeTicks + fatOffTimeTicks;
 
     _absAngleQ12 = computeAbsAngle(_fatOnTimeTicks, fatPeriodTicks);
+
+    setWaveForm({_fatOnTimeTicks, fatPeriodTicks, _absAngleQ12});
 
     // Set the beginning of the next ON-time period to "now"
     _fatOnTimeStartTicks = nowTicks;

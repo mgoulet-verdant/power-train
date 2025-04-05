@@ -1,4 +1,5 @@
 #include "engine_controller.h"
+#include "ams5600.h"
 #include "controller_timer.h"
 #include "trajectory.h"
 
@@ -30,16 +31,27 @@ EngineController::EngineController()
 void EngineController::init() {
 }
 
+static Ams5600Encoder::WaveForm simulatedWaveForm = {
+    .fatOnTimeTicks = 0,
+    .fatPeriodTimeTicks = 1 << 12,
+    .absAngleQ12 = 0,
+};
+
 void EngineController::update() {
   static uint32_t tick = 0UL;
   if (checkCommandRequest()) {
 
     _trajectory.update();
 
-    if (ControllerTimer::schedule(diagnosticTimer, 100) && _trace.value != 0) {
+    if (ControllerTimer::schedule(diagnosticTimer, 100)) {
       // DIAG_INFO("Active");
+      simulatedWaveForm.fatOnTimeTicks = (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
+      simulatedWaveForm.absAngleQ12 = (1U << 12) - (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
+      Ams5600Encoder::instance().setWaveForm(simulatedWaveForm);
 
-      doPlot();
+      if (_trace.value != 0) {
+        doPlot();
+      }
     }
 
     // TODO: Update PI controller
@@ -140,5 +152,19 @@ void EngineController::doPlot() {
   if (_trace.bits.integrator) {
     DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
   }
+  if (_trace.bits.encoderTOn || _trace.bits.encoderTOff || _trace.bits.encoderAbsAngle) {
+    Ams5600Encoder::WaveForm waveForm;
+    Ams5600Encoder::instance().getWaveForm(waveForm);
+    if (_trace.bits.encoderTOn) {
+      DIAG_PLOT(",%x", waveForm.fatOnTimeTicks);
+    }
+    if (_trace.bits.encoderTOff) {
+      DIAG_PLOT(",%x", waveForm.fatPeriodTimeTicks);
+    }
+    if (_trace.bits.encoderAbsAngle) {
+      DIAG_PLOT(",%x", waveForm.absAngleQ12);
+    }
+  }
+
   DIAG_PLOT("\n");
 }

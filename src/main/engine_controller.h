@@ -11,9 +11,18 @@ public:
       uint16_t trajectorySpeed : 1;
       uint16_t position : 1;
       uint16_t command : 1;
+
       uint16_t error : 1;
       uint16_t integrator : 1;
-      uint16_t spare : 10;
+      uint16_t spare1 : 1;
+      uint16_t spare2 : 1;
+
+      uint16_t encoderTOn : 1;
+      uint16_t encoderTOff : 1;
+      uint16_t encoderAbsAngle : 1;
+      uint16_t spare3 : 1;
+
+      uint16_t spare4 : 4;
     } bits;
     uint16_t value;
   } Trace_t;

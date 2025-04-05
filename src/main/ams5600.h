@@ -15,6 +15,25 @@ public:
   // Public for testing purposes
   uint16_t computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
 
+  struct WaveForm {
+    uint16_t fatOnTimeTicks;
+    uint16_t fatPeriodTimeTicks;
+    uint16_t absAngleQ12;
+  };
+
+  inline void getWaveForm(WaveForm& waveForm) {
+    noInterrupts();
+    waveForm = _waveForm;
+    interrupts();
+  }
+
+  // NOTE: Only public to support simulation
+  inline WaveForm setWaveForm(const WaveForm& waveForm) {
+    noInterrupts();
+    _waveForm = waveForm;
+    interrupts();
+  }
+
 private:
   Ams5600Encoder();
 
@@ -33,6 +52,8 @@ private:
   uint16_t _fatOnTimeStartTicks;
 
   uint16_t _fatOffTimeStartTicks;
+
+  WaveForm _waveForm;
 };
 
 // extern Ams5600Encoder Ams5600;

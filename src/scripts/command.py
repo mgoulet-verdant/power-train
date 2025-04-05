@@ -68,7 +68,10 @@ class Command:
             value_type = type(param.range[0]) if param.range is not None else str
             if value_type in (int, float):
                 try:
-                    value = value_type(part)
+                    if part.startswith("0x"):
+                        value = value_type(int(part, 16))
+                    else:
+                        value = value_type(part)
                 except ValueError:
                     raise ValueError(f"Invalid type for parameter '{param.param_name}'. Expected {type(param.defaultValue).__name__}.")
             else:
