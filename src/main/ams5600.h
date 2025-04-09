@@ -12,6 +12,12 @@ public:
 
   void init(uint8_t interruptPin);
 
+  void initAnalogMode();
+
+  void prepareSample();
+
+  uint16_t getAbsAngle();
+
   // Public for testing purposes
   uint16_t computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
 

@@ -37,23 +37,30 @@ EngineController engineController;
 int16_t g_targetSpeedRpsQ4 = 0;
 int16_t g_targetAccelRpspsQ4 = 0;
 
-void myFastHandler() {
-  myFastTicks++;
+void myFastHandler(uint8_t tickPhase) {
+  if (tickPhase == (CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK - 4)) {
+    myFastTicks++;
+    // Ams5600Encoder::instance().prepareSample();
+  }
   // TODO: Invoke the current-loop PI controller
 }
 
-void mySlowHandler() {
+void mySlowHandler(uint8_t tickPhase) {
   mySlowTicks++;
   engineController.update();
-  // TODO: Invoke the position-loop PI controller
 }
 
 void setup() {
 
   Comms.begin(115200);
-  Ams5600Encoder::instance().init(EncoderInterruptPin);
+
+  Ams5600Encoder::instance().initAnalogMode();
+
+  // pinMode(A0, INPUT);
+
+  // Ams5600Encoder::instance().init(EncoderInterruptPin);
   ControllerTimer::instance().init(myFastHandler, mySlowHandler);
-  bell.begin(100, 400);
+  // bell.begin(100, 400);
 
   // Trajectory t;
   // t.setTargetSpeed(1.0 * 16);
@@ -97,15 +104,17 @@ extern uint16_t risingEdgeTime;
 extern uint16_t fallingEdgeTime;
 
 void loop() {
-  int myTimer1Value;
-  noInterrupts();
-  myTimer1Value = timer1Value;
-  interrupts();
+  // int myTimer1Value;
+  // noInterrupts();
+  // myTimer1Value = timer1Value;
+  // interrupts();
+
+  // int analogValue = analogRead(A0);
 
   // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, Ams5600Encoder::instance()._fatOnTimeTicks);
   // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, timer1Value);
-  DIAG_INFO("isrCounter=%d, risingEdgeTime=%u, fallingEdgeTime=%u", isrCounter, risingEdgeTime, fallingEdgeTime);
-  delay(1000);
+  // DIAG_INFO("isrCounter=%d, risingEdgeTime=%u, fallingEdgeTime=%u", isrCounter, risingEdgeTime, fallingEdgeTime);
+  // delay(1000);
 #if 1
   Comms.update();
   bell.update();
@@ -120,20 +129,15 @@ void loop() {
 #ifndef NO_HEARTBEAT
 void heartbeat() {
   if (ControllerTimer::schedule(heartbeatTimer, HEARTBEAT_TICKS)) {
-    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, ControllerTimer::instance().ticks(), myFastTicks,
-              mySlowTicks);
+    DIAG_INFO("Heartbeat %u: time: % 5u, fast/slow: % 5u/% 5u", heartbeatCount, ControllerTimer::instance().ticks(), myFastTicks, mySlowTicks);
     heartbeatCount++;
   }
 }
 #endif // NO_HEARTBEAT
 
-void trainCommsOnActivateBell() {
-  bell.activate();
-}
+void trainCommsOnActivateBell() { bell.activate(); }
 
-void trainCommsOnDeactivateBell() {
-  bell.deactivate();
-}
+void trainCommsOnDeactivateBell() { bell.deactivate(); }
 
 extern int mjgflag;
 void trainCommsOnActivateTrain() {
@@ -156,9 +160,7 @@ void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
   engineController.requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
-void trainCommsOnTrace(EngineController::Trace_t trace) {
-  engineController.setTrace(trace);
-}
+void trainCommsOnTrace(EngineController::Trace_t trace) { engineController.setTrace(trace); }
 
 void processBufferedSerial() {
   char buf[64];

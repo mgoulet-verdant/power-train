@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#define CONTROLLER_TIMER_TARGET_FAST_FREQ 1024U
+#define CONTROLLER_TIMER_TARGET_FAST_FREQ 10240U
 #define CONTROLLER_TIMER_TARGET_SLOW_FREQ 1024U
 
 // The theoretical number of base ticks (running at 2 MHz) per every 10240 Hz
@@ -16,9 +16,11 @@
 #define CONTROLLER_TIMER_ERROR_FACTOR(Q) \
   ((CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK - CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) / CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) * (1UL << Q);
 
+#define CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK (CONTROLLER_TIMER_TARGET_FAST_FREQ / CONTROLLER_TIMER_TARGET_SLOW_FREQ)
+
 #define MS_TO_TICKS(ms) ((ms) * (CONTROLLER_TIMER_TARGET_SLOW_FREQ / 1000U))
 
-typedef void (*ControllerTimerHandler_t)();
+typedef void (*ControllerTimerHandler_t)(uint8_t tickPhase);
 
 typedef uint16_t Timer_t;
 

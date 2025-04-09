@@ -35,8 +35,6 @@
 
 #define TARGET_BASE_TICKS_PER_FAST_TICK_Q14 (BASE_FREQ / 10UL) * (1UL << 14) / (CONTROLLER_TIMER_TARGET_FAST_FREQ / 10UL) // 195.3125*Q14
 
-#define FAST_TICKS_PER_SLOW_TICK (CONTROLLER_TIMER_TARGET_FAST_FREQ / CONTROLLER_TIMER_TARGET_SLOW_FREQ)
-
 ControllerTimer::ControllerTimer()
   : _fastHandler(NULL),
     _slowHandler(NULL),
@@ -85,16 +83,18 @@ ISR(TIMER2_COMPA_vect) {
   ControllerTimer::instance().handler();
 }
 
+uint8_t fastTickPhase = 0;
+
 void ControllerTimer::handler() {
   _fastHandlerRequest++;
 
-  _fastHandler();
+  _fastHandler(_currFastTicks);
 
   _currFastTicks++;
 
-  if (_currFastTicks >= FAST_TICKS_PER_SLOW_TICK) {
+  if (_currFastTicks >= CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK) {
     _currFastTicks = 0U;
-    _slowHandler();
+    _slowHandler(0);
     _slowTicks++;
   }
 }

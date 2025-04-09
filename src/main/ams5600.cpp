@@ -42,13 +42,51 @@ void writeAS5600Register(uint8_t reg, uint8_t value) {
   Wire.endTransmission();
 }
 
-Ams5600Encoder::Ams5600Encoder()
-  : _interruptPin(0),
-    _fatOnTimeTicks(0),
-    _fatOnTimeStartTicks(0),
-    _fatOffTimeStartTicks(0),
-    _waveForm() {
+Ams5600Encoder::Ams5600Encoder() : _interruptPin(0), _fatOnTimeTicks(0), _fatOnTimeStartTicks(0), _fatOffTimeStartTicks(0), _waveForm() {}
+
+void Ams5600Encoder::initAnalogMode() {
+  // Set the pin to analog mode
+  pinMode(A0, INPUT);
+
+  // Select Vref = AVcc, select ADC0 (A0)
+  ADMUX = (1 << REFS0);
+
+  // Enable ADC, ADC interrupt, set prescaler to 128 (for 125kHz ADC clock)
+  ADCSRA = (1 << ADEN) | // Enable the ADC
+           (1 << ADIE) | // Enable the ADC interrupt
+           //(1 << ADPS2) | (1 << ADPS1) | (0 << ADPS0) | // Set prescaler to 128 (125 KHz)
+           (7 << ADPS0) | // Set prescaler to 128 (125 KHz)
+           (0 << ADATE);  // Disable Auto Trigger
+
+  // Set Auto Trigger Source to Free Running mode
+  // ADCSRB = 0;
+
+  // Start first conversion
+  // ADCSRA |= (1 << ADSC);
 }
+
+volatile uint16_t adcResult = 0;
+volatile bool adcDone = false;
+volatile uint16_t adcCount = 0;
+volatile uint16_t adcNotDoneInTime = 0;
+
+ISR(ADC_vect) {
+  adcResult = ADC;
+  adcDone = true;
+
+  adcCount++;
+}
+
+void Ams5600Encoder::prepareSample() {
+  if (!adcDone) {
+    adcNotDoneInTime++;
+  }
+  // Start next conversion
+  ADCSRA |= (1 << ADSC);
+  adcDone = false;
+}
+
+uint16_t Ams5600Encoder::getAbsAngle() { return adcResult; }
 
 int isrCounter = 0;
 int timer1Value = 0;
@@ -144,9 +182,7 @@ ISR(TIMER1_CAPT_vect) {
   isrCounter++;
 }
 
-void Ams5600Encoder::rawIsrHandler() {
-  instance().isrHandler();
-}
+void Ams5600Encoder::rawIsrHandler() { instance().isrHandler(); }
 
 int mjgflag = 0;
 

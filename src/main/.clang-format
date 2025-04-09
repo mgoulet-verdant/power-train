@@ -5,13 +5,13 @@ ConstructorInitializerIndentWidth: 2
 UseTab: Never # Use spaces instead of tabs
 BreakBeforeBraces: Attach # K&R style braces
 AllowShortIfStatementsOnASingleLine: true # Allow short if statements on one line
-ColumnLimit: 0 # Disable line length limit
+ColumnLimit: 150
 SpaceBeforeParens: ControlStatements # Space before parentheses in control statements
+BinPackParameters: OnePerLine # Put each function parameter on a separate line if the line is too long
 PointerAlignment: Left # Align pointers to the right (e.g., int* ptr)
 IndentCaseLabels: false # Do not indent case labels in switch statements
 AlignConsecutiveAssignments: false # Do not align assignments
 AlignTrailingComments: true # Align trailing comments
-AllowShortFunctionsOnASingleLine: InlineOnly # Prevent short function definitions from being on the same line
 BraceWrapping:
   AfterClass: false
   AfterControlStatement: false

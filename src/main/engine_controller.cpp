@@ -14,22 +14,12 @@
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
-  : _trajectory(),
-    _commandRequest(0),
-    _commandResponse(0),
-    _enableRequest(false),
-    _enableResponse(false),
-    _speedRequestRpsQ4(0),
-    _speedResponseRpsQ4(0),
-    _accelRequestRpspsQ4(0),
-    _accelResponseRpspsQ4(0),
-    _trace(),
-    _tick(0) {
+  : _trajectory(), _commandRequest(0), _commandResponse(0), _enableRequest(false), _enableResponse(false), _speedRequestRpsQ4(0),
+    _speedResponseRpsQ4(0), _accelRequestRpspsQ4(0), _accelResponseRpspsQ4(0), _trace(), _tick(0) {
   ControllerTimer::initTimer(diagnosticTimer);
 }
 
-void EngineController::init() {
-}
+void EngineController::init() {}
 
 static Ams5600Encoder::WaveForm simulatedWaveForm = {
     .fatOnTimeTicks = 0,
@@ -37,7 +27,33 @@ static Ams5600Encoder::WaveForm simulatedWaveForm = {
     .absAngleQ12 = 0,
 };
 
+Timer_t simTimer = 0;
+extern uint16_t adcCount;
+extern uint16_t adcNotDoneInTime;
+uint16_t lastAdcCount = 0;
+uint16_t lastAdcNotDoneInTime = 0;
+uint16_t lastTick = 0;
+uint32_t lastMillis = 0;
+
 void EngineController::update() {
+  // TODO: Invoke the position-loop PI controller
+
+  Ams5600Encoder::instance().prepareSample();
+  if (ControllerTimer::schedule(simTimer, 50)) {
+    uint16_t analogValue = Ams5600Encoder::instance().getAbsAngle();
+    uint32_t nowMillis = millis();
+    DIAG_INFO("%lu: %u: notDone: %u, adcCount: %u, adcValue: %d", (nowMillis - lastMillis), ((uint16_t)_tick - (uint16_t)lastTick),
+              (adcNotDoneInTime - lastAdcNotDoneInTime), (adcCount - lastAdcCount), analogValue);
+    // simplePrintfBuf("%u\n", (adcNotDoneInTime - lastAdcNotDoneInTime));
+    lastAdcCount = adcCount;
+    lastAdcNotDoneInTime = adcNotDoneInTime;
+    lastTick = _tick;
+    lastMillis = nowMillis;
+  }
+  _tick++;
+
+  return;
+
   static uint32_t tick = 0UL;
   if (checkCommandRequest()) {
 
@@ -112,17 +128,11 @@ void EngineController::requestDisable() {
   DIAG_INFO("Disabled drive response: %d", _commandResponse);
 }
 
-void EngineController::setTrace(Trace_t trace) {
-  _trace = trace;
-}
+void EngineController::setTrace(Trace_t trace) { _trace = trace; }
 
-void EngineController::enableDrive() {
-  DIAG_INFO("TODO: Enabling drive");
-}
+void EngineController::enableDrive() { DIAG_INFO("TODO: Enabling drive"); }
 
-void EngineController::disableDrive() {
-  DIAG_INFO("TODO: Disabling drive");
-}
+void EngineController::disableDrive() { DIAG_INFO("TODO: Disabling drive"); }
 
 void EngineController::doPlot() {
   if (_trace.value == 0) {
