@@ -31,35 +31,34 @@ uint16_t heartbeatTimer = 0;
 const uint8_t EncoderInterruptPin = 8;
 
 Bell bell(13, true);
-Trajectory trajectory;
-EngineController engineController;
 
 int16_t g_targetSpeedRpsQ4 = 0;
 int16_t g_targetAccelRpspsQ4 = 0;
 
-void myFastHandler(uint8_t tickPhase) {
-  if (tickPhase == (CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK - 4)) {
-    myFastTicks++;
-    // Ams5600Encoder::instance().prepareSample();
-  }
-  // TODO: Invoke the current-loop PI controller
-}
+// void myFastHandler(uint8_t tickPhase) {
+//   if (tickPhase == (CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK - 4)) {
+//     myFastTicks++;
+//     // Ams5600Encoder::instance().prepareSample();
+//   }
+//   // TODO: Invoke the current-loop PI controller
+// }
 
-void mySlowHandler(uint8_t tickPhase) {
-  mySlowTicks++;
-  engineController.update();
-}
+// void mySlowHandler(uint8_t tickPhase) {
+//   mySlowTicks++;
+//   engineController.update();
+// }
 
 void setup() {
 
   Comms.begin(115200);
 
-  Ams5600Encoder::instance().initAnalogMode();
+  Ams5600Encoder::instance().init();
 
   // pinMode(A0, INPUT);
 
   // Ams5600Encoder::instance().init(EncoderInterruptPin);
-  ControllerTimer::instance().init(myFastHandler, mySlowHandler);
+  ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
+  EngineController::instance().init(Ams5600Encoder::instance());
   // bell.begin(100, 400);
 
   // Trajectory t;
@@ -135,20 +134,22 @@ void heartbeat() {
 }
 #endif // NO_HEARTBEAT
 
-void trainCommsOnActivateBell() { bell.activate(); }
+void trainCommsOnActivateBell() {
+  bell.activate();
+}
 
-void trainCommsOnDeactivateBell() { bell.deactivate(); }
+void trainCommsOnDeactivateBell() {
+  bell.deactivate();
+}
 
-extern int mjgflag;
 void trainCommsOnActivateTrain() {
   DIAG_INFO("Activate train");
-  mjgflag = 1;
-  engineController.requestEnable();
+  EngineController::instance().requestEnable();
 }
 
 void trainCommsOnDeactivateTrain() {
   DIAG_INFO("Deactivate train");
-  engineController.requestDisable();
+  EngineController::instance().requestDisable();
 }
 
 void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
@@ -157,10 +158,12 @@ void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
 
   DIAG_INFO("g_targetSpeedRpsQ4=0x%x, g_targetAccelRpspsQ4=0x%x", g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 
-  engineController.requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
+  EngineController::instance().requestRamp(g_targetSpeedRpsQ4, g_targetAccelRpspsQ4);
 }
 
-void trainCommsOnTrace(EngineController::Trace_t trace) { engineController.setTrace(trace); }
+void trainCommsOnTrace(EngineController::Trace_t trace) {
+  EngineController::instance().setTrace(trace);
+}
 
 void processBufferedSerial() {
   char buf[64];

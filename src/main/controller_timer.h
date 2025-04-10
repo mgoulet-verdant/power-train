@@ -13,14 +13,16 @@
 #define CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK 195.0
 
 // Uses the compiler to make an error factor in any Q-size
-#define CONTROLLER_TIMER_ERROR_FACTOR(Q) \
-  ((CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK - CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) / CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) * (1UL << Q);
+#define CONTROLLER_TIMER_ERROR_FACTOR(Q)                                                                                                             \
+  ((CONTROLLER_TIMER_ACTUAL_BASE_TICKS_PER_TICK - CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) / CONTROLLER_TIMER_EXPECTED_BASE_TICKS_PER_TICK) *  \
+      (1UL << Q);
 
 #define CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK (CONTROLLER_TIMER_TARGET_FAST_FREQ / CONTROLLER_TIMER_TARGET_SLOW_FREQ)
 
 #define MS_TO_TICKS(ms) ((ms) * (CONTROLLER_TIMER_TARGET_SLOW_FREQ / 1000U))
 
-typedef void (*ControllerTimerHandler_t)(uint8_t tickPhase);
+typedef void (*ControllerTimerFastHandler_t)(uint8_t tickPhase);
+typedef void (*ControllerTimerSlowHandler_t)();
 
 typedef uint16_t Timer_t;
 
@@ -32,7 +34,7 @@ public:
     return instance;
   }
 
-  void init(ControllerTimerHandler_t fastHandler, ControllerTimerHandler_t slowHandler);
+  void init(ControllerTimerFastHandler_t fastHandler, ControllerTimerSlowHandler_t slowHandler);
 
   inline uint16_t ticks() {
     noInterrupts();
@@ -61,8 +63,8 @@ private:
   uint32_t _fastHandlerResponse;
   uint16_t _slowTicks;
 
-  ControllerTimerHandler_t _fastHandler;
-  ControllerTimerHandler_t _slowHandler;
+  ControllerTimerFastHandler_t _fastHandler;
+  ControllerTimerSlowHandler_t _slowHandler;
 };
 
 #endif CONTROLLER_TIMER_H

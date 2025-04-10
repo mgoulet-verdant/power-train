@@ -7,7 +7,18 @@ BreakBeforeBraces: Attach # K&R style braces
 AllowShortIfStatementsOnASingleLine: true # Allow short if statements on one line
 ColumnLimit: 150
 SpaceBeforeParens: ControlStatements # Space before parentheses in control statements
-BinPackParameters: OnePerLine # Put each function parameter on a separate line if the line is too long
+# AllowAllParametersOfDeclarationOnNextLine: false # Do not allow all parameters of a function declaration on the next line
+# AllowAllArgumentsOnNextLine: true
+PackConstructorInitializers: Never
+# BinPackParameters: OnePerLine # Put each function parameter on a separate line if the line is too long
+
+AllowAllParametersOfDeclarationOnNextLine: false
+BinPackParameters: false
+BinPackArguments: false
+AlignAfterOpenBracket: Align
+PenaltyBreakBeforeFirstCallParameter: 1
+AllowShortFunctionsOnASingleLine: InlineOnly # Allow only inline functions to be on a single line
+
 PointerAlignment: Left # Align pointers to the right (e.g., int* ptr)
 IndentCaseLabels: false # Do not indent case labels in switch statements
 AlignConsecutiveAssignments: false # Do not align assignments

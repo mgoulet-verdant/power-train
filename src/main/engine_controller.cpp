@@ -14,72 +14,52 @@
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
-  : _trajectory(), _commandRequest(0), _commandResponse(0), _enableRequest(false), _enableResponse(false), _speedRequestRpsQ4(0),
-    _speedResponseRpsQ4(0), _accelRequestRpspsQ4(0), _accelResponseRpspsQ4(0), _trace(), _tick(0) {
+  : _trajectory(),
+    _commandRequest(0),
+    _commandResponse(0),
+    _enableRequest(false),
+    _enableResponse(false),
+    _speedRequestRpsQ4(0),
+    _speedResponseRpsQ4(0),
+    _accelRequestRpspsQ4(0),
+    _accelResponseRpspsQ4(0),
+    _trace(),
+    _tick(0) {
   ControllerTimer::initTimer(diagnosticTimer);
 }
 
-void EngineController::init() {}
+void EngineController::init(Ams5600Encoder& encoder) {
+  p_encoder = &encoder;
+}
 
-static Ams5600Encoder::WaveForm simulatedWaveForm = {
-    .fatOnTimeTicks = 0,
-    .fatPeriodTimeTicks = 1 << 12,
-    .absAngleQ12 = 0,
-};
+void EngineController::fastTickHandler(uint8_t tickPhase) {
+  if (tickPhase == (CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK - 1)) {
+    EngineController::instance().prepareForUpdate();
+  }
+}
 
-Timer_t simTimer = 0;
-extern uint16_t adcCount;
-extern uint16_t adcNotDoneInTime;
-uint16_t lastAdcCount = 0;
-uint16_t lastAdcNotDoneInTime = 0;
-uint16_t lastTick = 0;
-uint32_t lastMillis = 0;
+void EngineController::slowTickHandler() {
+  EngineController::instance().update();
+}
+
+void EngineController::prepareForUpdate() {
+  getEncoder().prepareSample();
+}
 
 void EngineController::update() {
-  // TODO: Invoke the position-loop PI controller
+  if (checkCommandRequest()) {
+    _trajectory.update();
+    // TODO: Update PI controller
+  } else {
+    _trajectory.reset();
+  }
 
-  Ams5600Encoder::instance().prepareSample();
-  if (ControllerTimer::schedule(simTimer, 50)) {
-    uint16_t analogValue = Ams5600Encoder::instance().getAbsAngle();
-    uint32_t nowMillis = millis();
-    DIAG_INFO("%lu: %u: notDone: %u, adcCount: %u, adcValue: %d", (nowMillis - lastMillis), ((uint16_t)_tick - (uint16_t)lastTick),
-              (adcNotDoneInTime - lastAdcNotDoneInTime), (adcCount - lastAdcCount), analogValue);
-    // simplePrintfBuf("%u\n", (adcNotDoneInTime - lastAdcNotDoneInTime));
-    lastAdcCount = adcCount;
-    lastAdcNotDoneInTime = adcNotDoneInTime;
-    lastTick = _tick;
-    lastMillis = nowMillis;
+  if (ControllerTimer::schedule(diagnosticTimer, 100)) {
+    if (_trace.value != 0) {
+      doPlot();
+    }
   }
   _tick++;
-
-  return;
-
-  static uint32_t tick = 0UL;
-  if (checkCommandRequest()) {
-
-    _trajectory.update();
-
-    if (ControllerTimer::schedule(diagnosticTimer, 100)) {
-      // DIAG_INFO("Active");
-      simulatedWaveForm.fatOnTimeTicks = (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
-      simulatedWaveForm.absAngleQ12 = (1U << 12) - (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
-      Ams5600Encoder::instance().setWaveForm(simulatedWaveForm);
-
-      if (_trace.value != 0) {
-        doPlot();
-      }
-    }
-
-    // TODO: Update PI controller
-
-    _tick++;
-    return;
-  }
-
-  ControllerTimer::initTimer(diagnosticTimer);
-
-  _trajectory.reset();
-  tick = 0;
 }
 
 bool EngineController::checkCommandRequest() {
@@ -128,11 +108,17 @@ void EngineController::requestDisable() {
   DIAG_INFO("Disabled drive response: %d", _commandResponse);
 }
 
-void EngineController::setTrace(Trace_t trace) { _trace = trace; }
+void EngineController::setTrace(Trace_t trace) {
+  _trace = trace;
+}
 
-void EngineController::enableDrive() { DIAG_INFO("TODO: Enabling drive"); }
+void EngineController::enableDrive() {
+  DIAG_INFO("TODO: Enabling drive");
+}
 
-void EngineController::disableDrive() { DIAG_INFO("TODO: Disabling drive"); }
+void EngineController::disableDrive() {
+  DIAG_INFO("TODO: Disabling drive");
+}
 
 void EngineController::doPlot() {
   if (_trace.value == 0) {
@@ -162,18 +148,8 @@ void EngineController::doPlot() {
   if (_trace.bits.integrator) {
     DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
   }
-  if (_trace.bits.encoderTOn || _trace.bits.encoderTOff || _trace.bits.encoderAbsAngle) {
-    Ams5600Encoder::WaveForm waveForm;
-    Ams5600Encoder::instance().getWaveForm(waveForm);
-    if (_trace.bits.encoderTOn) {
-      DIAG_PLOT(",%x", waveForm.fatOnTimeTicks);
-    }
-    if (_trace.bits.encoderTOff) {
-      DIAG_PLOT(",%x", waveForm.fatPeriodTimeTicks);
-    }
-    if (_trace.bits.encoderAbsAngle) {
-      DIAG_PLOT(",%x", waveForm.absAngleQ12);
-    }
+  if (_trace.bits.encoderAbsAngle) {
+    DIAG_PLOT(",%x", getEncoder().getAbsAngle());
   }
 
   DIAG_PLOT("\n");
