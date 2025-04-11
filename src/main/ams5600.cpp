@@ -63,6 +63,15 @@ void Ams5600Encoder::init() {
   DIAG_INFO("Status reg: 0x%x, Conf reg: 0x%x", statusReg, confReg);
 }
 
+void Ams5600Encoder::reset() {
+  _absAngleQ16 = 0;
+  _lastAbsAngleQ16 = 0;
+  _accumulatedPositionRotQ16 = 0;
+  _notReadyToSampleCount = 0;
+  _adcSampleComplete = false;
+  _velocityBoxcar.reset();
+}
+
 ISR(ADC_vect) {
   Ams5600Encoder::instance().setAbsAngle(ADC);
 }
@@ -74,4 +83,44 @@ void Ams5600Encoder::prepareSample() {
   // Start next conversion
   ADCSRA |= (1 << ADSC);
   _adcSampleComplete = false;
+}
+
+uint16_t millisDebugBuf[50] = {0};
+uint16_t absAngleDebugBuf[50] = {0};
+uint16_t lastAbsAngleDebugBuf[50] = {0};
+uint16_t velocityBuf[50] = {0};
+uint32_t positionBuf[50] = {0};
+uint8_t debugIndex = 0;
+uint8_t startTrace = 0;
+
+int skipCounter = 0;
+void Ams5600Encoder::update() {
+
+  if (skipCounter++ < 100) {
+    return;
+  }
+  skipCounter = 0;
+  int16_t absAngleQ16 = getAbsAngle();
+
+  _immediateVelocityQ16 = absAngleQ16 - _lastAbsAngleQ16;
+
+  _accumulatedPositionRotQ16 += (int32_t)_immediateVelocityQ16;
+
+  if (startTrace) {
+    if (debugIndex < 50) {
+      millisDebugBuf[debugIndex] = millis();
+      absAngleDebugBuf[debugIndex] = absAngleQ16;
+      lastAbsAngleDebugBuf[debugIndex] = _lastAbsAngleQ16;
+      velocityBuf[debugIndex] = _immediateVelocityQ16;
+      positionBuf[debugIndex] = _accumulatedPositionRotQ16;
+      debugIndex++;
+    }
+  } else {
+    _accumulatedPositionRotQ16 = 0;
+    _lastAbsAngleQ16 = 0;
+    _immediateVelocityQ16 = 0;
+  }
+
+  _lastAbsAngleQ16 = absAngleQ16;
+  _velocityBoxcar.add(_immediateVelocityQ16);
 }

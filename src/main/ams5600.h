@@ -2,7 +2,7 @@
 #define AMS5600_H
 
 #include "Arduino.h"
-
+#include "boxcar.h"
 class Ams5600Encoder {
 public:
   static inline Ams5600Encoder& instance() {
@@ -12,17 +12,31 @@ public:
 
   void init();
 
+  void reset();
+
   void prepareSample();
 
-  inline uint16_t getAbsAngle() { return _absAngleQ10; };
+  void update();
 
-  inline void setAbsAngle(uint16_t absAngleQ10) {
-    _absAngleQ10 = absAngleQ10;
+  inline uint16_t getAbsAngle() {
+    noInterrupts();
+    uint16_t absAngle = _absAngleQ16;
+    interrupts();
+    return absAngle;
+  };
+
+  inline void setAbsAngle(uint16_t adcValue) {
+    int16_t unsignedAdcAngleQ10 = adcValue;
+    int16_t adcAngleQ16 = unsignedAdcAngleQ10 << 6;
+    noInterrupts();
+    _absAngleQ16 = adcAngleQ16;
+    interrupts();
     _adcSampleComplete = true;
   }
 
-  // Public for testing purposes
-  uint16_t computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
+  inline int32_t getAccumulatedPositionRot() { return _accumulatedPositionRotQ16; }
+  inline int16_t getFilteredVelocity() { return _velocityBoxcar.getAverage(); }
+  inline int16_t getVelocity() { return _immediateVelocityQ16; }
 
   inline uint16_t getNotReadyToSampleCount() { return _notReadyToSampleCount; }
 
@@ -32,11 +46,17 @@ private:
   static uint8_t readAS5600Register(uint8_t reg);
   static void writeAS5600Register(uint8_t reg, uint8_t value);
 
-  uint16_t _absAngleQ10;
+  uint16_t _absAngleQ16;
+
+  int16_t _lastAbsAngleQ16;
+  int32_t _accumulatedPositionRotQ16;
+  int16_t _immediateVelocityQ16;
 
   uint16_t _notReadyToSampleCount;
 
   bool _adcSampleComplete;
+
+  BoxcarFilter<int16_t, 16> _velocityBoxcar;
 };
 
 // extern Ams5600Encoder Ams5600;

@@ -22,9 +22,8 @@ class Plotter:
             TraceItem("Error", 4, True),
             TraceItem("Integrator", 5, True),
             TraceItem("EncoderAbsAngle", 6, True, 10),
-            TraceItem("EncoderTOn", 8, False),
-            TraceItem("EncoderPeriod", 9, False),
-            TraceItem("EncoderPosition", 10, True, 12)
+            TraceItem("EncoderVelocity", 7, True, 10),
+            TraceItem("EncoderPosition", 8, True, 10)
         ]
 
     def add_data(self, tick, values):

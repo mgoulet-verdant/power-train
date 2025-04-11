@@ -16,11 +16,12 @@ public:
       uint16_t error : 1;
       uint16_t integrator : 1;
       uint16_t encoderAbsAngle : 1;
-      uint16_t spare1 : 1;
+      uint16_t encoderPosition : 1;
+
+      uint16_t encoderVelocity : 1;
+      uint16_t spare1 : 3;
 
       uint16_t spare2 : 4;
-
-      uint16_t spare3 : 4;
     } bits;
     uint16_t value;
   } Trace_t;

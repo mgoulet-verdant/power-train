@@ -102,18 +102,40 @@ extern int timer1Value;
 extern uint16_t risingEdgeTime;
 extern uint16_t fallingEdgeTime;
 
+extern uint16_t millisDebugBuf[100];
+extern uint16_t absAngleDebugBuf[100];
+extern uint16_t lastAbsAngleDebugBuf[100];
+extern uint16_t velocityBuf[100];
+extern uint32_t positionBuf[100];
+extern uint8_t debugIndex;
+extern uint8_t startTrace;
+
 void loop() {
-  // int myTimer1Value;
-  // noInterrupts();
-  // myTimer1Value = timer1Value;
-  // interrupts();
 
-  // int analogValue = analogRead(A0);
+  // int16_t valQ10 = 1021;
+  // int16_t valQ16 = valQ10 << 6;
+  // int16_t valAgainQ10 = valQ16 >> 6;
 
-  // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, Ams5600Encoder::instance()._fatOnTimeTicks);
-  // DIAG_INFO("isrCounter=%d, onTime=%d", isrCounter, timer1Value);
-  // DIAG_INFO("isrCounter=%d, risingEdgeTime=%u, fallingEdgeTime=%u", isrCounter, risingEdgeTime, fallingEdgeTime);
-  // delay(1000);
+  // DIAG_INFO("valQ10=%d, valQ16=%d, valAgainQ10=%d", valQ10, valQ16, valAgainQ10);
+  // while (1)
+  //   ;
+
+  DIAG_INFO("About to start trace in 1 second");
+  delay(1000);
+  DIAG_INFO("Starting trace");
+  debugIndex = 0;
+  startTrace = 1;
+  delay(10000);
+  DIAG_INFO("Stopping trace");
+  for (int i = 0; i < 50; i++) {
+    DIAG_INFO(
+        "% 2d: % 5d ms: % 6d, % 6d, % 7d, % 7ld", i, millisDebugBuf[i], absAngleDebugBuf[i], lastAbsAngleDebugBuf[i], velocityBuf[i], positionBuf[i]);
+  }
+  delay(1000);
+
+  while (1)
+    ;
+
 #if 1
   Comms.update();
   bell.update();
