@@ -74,7 +74,7 @@ class ShellCli:
         """Continuously read and print incoming serial data."""
         buffer = ""
         while self.running:
-            data = self.ser.read(1000).decode('utf-8', errors='ignore')
+            data = self.ser.read(50).decode('utf-8', errors='ignore')
             if data:
                 buffer += data  # Append new data to the buffer
                 lines = buffer.splitlines(keepends=True)
