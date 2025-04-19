@@ -10,50 +10,33 @@ public:
     return instance;
   }
 
-  void init(uint8_t interruptPin);
+  void init();
+
+  void prepareSample();
+
+  inline uint16_t getAbsAngle() { return _absAngleQ10; };
+
+  inline void setAbsAngle(uint16_t absAngleQ10) {
+    _absAngleQ10 = absAngleQ10;
+    _adcSampleComplete = true;
+  }
 
   // Public for testing purposes
   uint16_t computeAbsAngle(uint16_t fatOnTimeTicks, uint16_t fatPeriodTicks);
 
-  struct WaveForm {
-    uint16_t fatOnTimeTicks;
-    uint16_t fatPeriodTimeTicks;
-    uint16_t absAngleQ12;
-  };
-
-  inline void getWaveForm(WaveForm& waveForm) {
-    noInterrupts();
-    waveForm = _waveForm;
-    interrupts();
-  }
-
-  // NOTE: Only public to support simulation
-  inline WaveForm setWaveForm(const WaveForm& waveForm) {
-    noInterrupts();
-    _waveForm = waveForm;
-    interrupts();
-  }
+  inline uint16_t getNotReadyToSampleCount() { return _notReadyToSampleCount; }
 
 private:
   Ams5600Encoder();
 
-  static void rawIsrHandler();
+  static uint8_t readAS5600Register(uint8_t reg);
+  static void writeAS5600Register(uint8_t reg, uint8_t value);
 
-  void isrHandler();
+  uint16_t _absAngleQ10;
 
-  void setupTimer1();
+  uint16_t _notReadyToSampleCount;
 
-  uint8_t _interruptPin;
-
-  uint16_t _absAngleQ12;
-
-  uint16_t _fatOnTimeTicks;
-
-  uint16_t _fatOnTimeStartTicks;
-
-  uint16_t _fatOffTimeStartTicks;
-
-  WaveForm _waveForm;
+  bool _adcSampleComplete;
 };
 
 // extern Ams5600Encoder Ams5600;

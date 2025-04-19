@@ -28,42 +28,38 @@ EngineController::EngineController()
   ControllerTimer::initTimer(diagnosticTimer);
 }
 
-void EngineController::init() {
+void EngineController::init(Ams5600Encoder& encoder) {
+  p_encoder = &encoder;
 }
 
-static Ams5600Encoder::WaveForm simulatedWaveForm = {
-    .fatOnTimeTicks = 0,
-    .fatPeriodTimeTicks = 1 << 12,
-    .absAngleQ12 = 0,
-};
+void EngineController::fastTickHandler(uint8_t tickPhase) {
+  if (tickPhase == (CONTROLLER_TIMER_FAST_TICKS_PER_SLOW_TICK - 1)) {
+    EngineController::instance().prepareForUpdate();
+  }
+}
+
+void EngineController::slowTickHandler() {
+  EngineController::instance().update();
+}
+
+void EngineController::prepareForUpdate() {
+  getEncoder().prepareSample();
+}
 
 void EngineController::update() {
-  static uint32_t tick = 0UL;
   if (checkCommandRequest()) {
-
     _trajectory.update();
-
-    if (ControllerTimer::schedule(diagnosticTimer, 100)) {
-      // DIAG_INFO("Active");
-      simulatedWaveForm.fatOnTimeTicks = (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
-      simulatedWaveForm.absAngleQ12 = (1U << 12) - (simulatedWaveForm.fatOnTimeTicks + ((1U << 12) / 32U)) % (1U << 12);
-      Ams5600Encoder::instance().setWaveForm(simulatedWaveForm);
-
-      if (_trace.value != 0) {
-        doPlot();
-      }
-    }
-
     // TODO: Update PI controller
-
-    _tick++;
-    return;
+  } else {
+    _trajectory.reset();
   }
 
-  ControllerTimer::initTimer(diagnosticTimer);
-
-  _trajectory.reset();
-  tick = 0;
+  if (ControllerTimer::schedule(diagnosticTimer, 100)) {
+    if (_trace.value != 0) {
+      doPlot();
+    }
+  }
+  _tick++;
 }
 
 bool EngineController::checkCommandRequest() {
@@ -152,18 +148,8 @@ void EngineController::doPlot() {
   if (_trace.bits.integrator) {
     DIAG_PLOT(",%lx", _trajectory.getCorrectedPosition() >> 4);
   }
-  if (_trace.bits.encoderTOn || _trace.bits.encoderTOff || _trace.bits.encoderAbsAngle) {
-    Ams5600Encoder::WaveForm waveForm;
-    Ams5600Encoder::instance().getWaveForm(waveForm);
-    if (_trace.bits.encoderTOn) {
-      DIAG_PLOT(",%x", waveForm.fatOnTimeTicks);
-    }
-    if (_trace.bits.encoderTOff) {
-      DIAG_PLOT(",%x", waveForm.fatPeriodTimeTicks);
-    }
-    if (_trace.bits.encoderAbsAngle) {
-      DIAG_PLOT(",%x", waveForm.absAngleQ12);
-    }
+  if (_trace.bits.encoderAbsAngle) {
+    DIAG_PLOT(",%x", getEncoder().getAbsAngle());
   }
 
   DIAG_PLOT("\n");

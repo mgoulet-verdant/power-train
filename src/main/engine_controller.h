@@ -1,6 +1,7 @@
 #ifndef ENGINE_CONTROLLER_H
 #define ENGINE_CONTROLLER_H
 
+#include "ams5600.h"
 #include "trajectory.h"
 
 class EngineController {
@@ -14,22 +15,23 @@ public:
 
       uint16_t error : 1;
       uint16_t integrator : 1;
-      uint16_t spare1 : 1;
-      uint16_t spare2 : 1;
-
-      uint16_t encoderTOn : 1;
-      uint16_t encoderTOff : 1;
       uint16_t encoderAbsAngle : 1;
-      uint16_t spare3 : 1;
+      uint16_t spare1 : 1;
 
-      uint16_t spare4 : 4;
+      uint16_t spare2 : 4;
+
+      uint16_t spare3 : 4;
     } bits;
     uint16_t value;
   } Trace_t;
 
-  EngineController();
+  static inline EngineController& instance() {
+    static EngineController instance;
+    return instance;
+  }
 
-  void init();
+  void init(Ams5600Encoder& encoder);
+  void prepareForUpdate();
   void update();
   void requestRamp(int16_t speedRpsQ4, uint16_t accelRpspsQ4);
   void requestEnable();
@@ -37,13 +39,22 @@ public:
   bool isEnabled();
   void setTrace(Trace_t);
 
+  static void fastTickHandler(uint8_t tickPhase);
+  static void slowTickHandler();
+
 private:
+  EngineController();
   bool checkCommandRequest();
   void enableDrive();
   void disableDrive();
   void doPlot();
 
+  inline Ams5600Encoder& getEncoder() { return *p_encoder; }
+
   Trajectory _trajectory;
+  Ams5600Encoder* p_encoder;
+
+  uint16_t _fastTickCount;
 
   uint8_t _commandRequest;
   uint8_t _commandResponse;
