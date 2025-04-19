@@ -56,7 +56,7 @@ void EngineController::update() {
     _trajectory.reset();
   }
 
-  if (ControllerTimer::schedule(diagnosticTimer, 100)) {
+  if (ControllerTimer::schedule(diagnosticTimer, 50)) {
     if (_trace.value != 0) {
       doPlot();
     }

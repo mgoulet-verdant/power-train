@@ -102,39 +102,43 @@ extern int timer1Value;
 extern uint16_t risingEdgeTime;
 extern uint16_t fallingEdgeTime;
 
-extern uint16_t millisDebugBuf[100];
-extern uint16_t absAngleDebugBuf[100];
-extern uint16_t lastAbsAngleDebugBuf[100];
-extern uint16_t velocityBuf[100];
-extern uint32_t positionBuf[100];
-extern uint8_t debugIndex;
-extern uint8_t startTrace;
+// extern uint16_t millisDebugBuf[100];
+// extern uint8_t absAngleDebugBuf[100];
+// extern uint8_t lastAbsAngleDebugBuf[100];
+// extern uint8_t velocityBuf[100];
+// extern uint16_t positionBuf[100];
+// extern uint8_t debugIndex;
+// extern uint8_t startTrace;
 
 void loop() {
 
-  // int16_t valQ10 = 1021;
-  // int16_t valQ16 = valQ10 << 6;
-  // int16_t valAgainQ10 = valQ16 >> 6;
+  // int8_t val2Q8 = (int8_t)0xFE;
+  // int8_t val1Q8 = (int8_t)0x01;
+  // int8_t velocityQ8 = val2Q8 - val1Q8;
 
-  // DIAG_INFO("valQ10=%d, valQ16=%d, valAgainQ10=%d", valQ10, valQ16, valAgainQ10);
+  // int32_t accumulatedPosition = 1000000L;
+  // accumulatedPosition += (int32_t)velocityQ8;
+
+  // DIAG_INFO("val1Q8=%d, val2Q8=%d, velocityQ8=%d, accumulatedPosition=%ld", val1Q8, val2Q8, velocityQ8, accumulatedPosition);
   // while (1)
   //   ;
 
-  DIAG_INFO("About to start trace in 1 second");
-  delay(1000);
-  DIAG_INFO("Starting trace");
-  debugIndex = 0;
-  startTrace = 1;
-  delay(10000);
-  DIAG_INFO("Stopping trace");
-  for (int i = 0; i < 50; i++) {
-    DIAG_INFO(
-        "% 2d: % 5d ms: % 6d, % 6d, % 7d, % 7ld", i, millisDebugBuf[i], absAngleDebugBuf[i], lastAbsAngleDebugBuf[i], velocityBuf[i], positionBuf[i]);
-  }
-  delay(1000);
+  // DIAG_INFO("About to start trace in 1 second");
+  // delay(1000);
+  // DIAG_INFO("Starting trace");
+  // debugIndex = 0;
+  // startTrace = 1;
+  // delay(10000);
+  // DIAG_INFO("Stopping trace");
+  // for (int i = 0; i < 100; i++) {
+  //   DIAG_INFO(
+  //       "% 2d: % 5d ms: % 6d, % 6d, % 7d, % 7d", i, millisDebugBuf[i], absAngleDebugBuf[i], lastAbsAngleDebugBuf[i], velocityBuf[i],
+  //       positionBuf[i]);
+  // }
+  // delay(1000);
 
-  while (1)
-    ;
+  // while (1)
+  //   ;
 
 #if 1
   Comms.update();

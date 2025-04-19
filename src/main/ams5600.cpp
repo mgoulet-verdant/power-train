@@ -13,6 +13,17 @@
 #define CONF_REG_LOW 0x8
 #define CONF_REG_HI 0x7
 
+Ams5600Encoder::Ams5600Encoder()
+  : _adcSampleComplete(false),
+    _gotFirstSample(false),
+    //_goInterrupt(false),
+    _absAngleQ8(0),
+    _lastAbsAngleQ8(0),
+    _immediateVelocityQ8(0),
+    _notReadyToSampleCount(0),
+    _accumulatedPositionRotQ8(0) {
+}
+
 uint8_t Ams5600Encoder::readAS5600Register(uint8_t reg) {
   Wire.beginTransmission(AS5600_ADDRESS);
   Wire.write(reg);
@@ -32,11 +43,9 @@ void Ams5600Encoder::writeAS5600Register(uint8_t reg, uint8_t value) {
   Wire.endTransmission();
 }
 
-Ams5600Encoder::Ams5600Encoder()
-  : _notReadyToSampleCount(0),
-    _adcSampleComplete(false) {
-}
-
+/**
+ * Initializes the Ams5600 encoder by setting up the ADC and optionally
+ */
 void Ams5600Encoder::init() {
   // Set the pin to analog mode
   pinMode(A0, INPUT);
@@ -58,24 +67,40 @@ void Ams5600Encoder::init() {
   // // writeAS5600Register(CONF_REG_LOW, 0xC0);
   // writeAS5600Register(CONF_REG_HI, 0x00);
 
-  uint8_t statusReg = readAS5600Register(STATUS_REG) & 0x38;
-  uint8_t confReg = readAS5600Register(CONF_REG_LOW);
-  DIAG_INFO("Status reg: 0x%x, Conf reg: 0x%x", statusReg, confReg);
+  // uint8_t statusReg = readAS5600Register(STATUS_REG) & 0x38;
+  // uint8_t confReg = readAS5600Register(CONF_REG_LOW);
+  // DIAG_INFO("Status reg: 0x%x, Conf reg: 0x%x", statusReg, confReg);
+
+  reset();
 }
 
+/**
+ * Reset the encoder state.
+ */
 void Ams5600Encoder::reset() {
-  _absAngleQ16 = 0;
-  _lastAbsAngleQ16 = 0;
-  _accumulatedPositionRotQ16 = 0;
-  _notReadyToSampleCount = 0;
+
   _adcSampleComplete = false;
-  _velocityBoxcar.reset();
+  _gotFirstSample = false;
+  //_goInterrupt = false;
+  _absAngleQ8 = 0;
+  _lastAbsAngleQ8 = 0;
+  _immediateVelocityQ8 = 0;
+  _notReadyToSampleCount = 0;
+  _accumulatedPositionRotQ8 = 0;
 }
 
+/**
+ * ADC interrupt handler. This function is called when the ADC conversion is complete. It reads the ADC value and
+ * updates the encoder's absolute angle.
+ */
 ISR(ADC_vect) {
   Ams5600Encoder::instance().setAbsAngle(ADC);
 }
 
+/**
+ * Initiates the next ADC conversion and increments the `_notReadyToSampleCount` metric if the ADC is still busy
+ * performing the last conversion.
+ */
 void Ams5600Encoder::prepareSample() {
   if (!_adcSampleComplete) {
     _notReadyToSampleCount++;
@@ -85,42 +110,38 @@ void Ams5600Encoder::prepareSample() {
   _adcSampleComplete = false;
 }
 
-uint16_t millisDebugBuf[50] = {0};
-uint16_t absAngleDebugBuf[50] = {0};
-uint16_t lastAbsAngleDebugBuf[50] = {0};
-uint16_t velocityBuf[50] = {0};
-uint32_t positionBuf[50] = {0};
-uint8_t debugIndex = 0;
-uint8_t startTrace = 0;
-
-int skipCounter = 0;
+/**
+ * Performs the application-level update of the encoder, designed to be called from a controller that operates at least
+ * twice as fast as the maximum motor speed. Each update captures the current encoder absolute angle, computes the
+ * immediate velocity, accumulates the absolute position, and updates the filtered velocity. A controller should call
+ * this function after sufficient time has passed to allow the previous ADC conversion to complete, which was triggered
+ * by the `prepareSample()` function.
+ */
 void Ams5600Encoder::update() {
-
-  if (skipCounter++ < 100) {
+  // Lock out the encoder update from doing anything meaningful until the first ADC sample has completed
+  if (!_gotInterrupt) {
     return;
   }
-  skipCounter = 0;
-  int16_t absAngleQ16 = getAbsAngle();
 
-  _immediateVelocityQ16 = absAngleQ16 - _lastAbsAngleQ16;
+  int16_t absAngleQ8 = getAbsAngle();
 
-  _accumulatedPositionRotQ16 += (int32_t)_immediateVelocityQ16;
+  // Compute the immediate sample velocity by simply subtracting the previous and current encoder angle. Because they
+  // are signed 8-bit numbers, simple subtraction will always produce the correct positive or negative velocity because
+  // of 2's compliment overflow intrinsic in the processor. Also Account for the first sample so that the velocity does
+  // not appear artificially high if the initial encoder angle is not zero.
+  _immediateVelocityQ8 = _gotFirstSample ? (absAngleQ8 - _lastAbsAngleQ8) : 0;
 
-  if (startTrace) {
-    if (debugIndex < 50) {
-      millisDebugBuf[debugIndex] = millis();
-      absAngleDebugBuf[debugIndex] = absAngleQ16;
-      lastAbsAngleDebugBuf[debugIndex] = _lastAbsAngleQ16;
-      velocityBuf[debugIndex] = _immediateVelocityQ16;
-      positionBuf[debugIndex] = _accumulatedPositionRotQ16;
-      debugIndex++;
-    }
-  } else {
-    _accumulatedPositionRotQ16 = 0;
-    _lastAbsAngleQ16 = 0;
-    _immediateVelocityQ16 = 0;
+  // Simply accumulate the 2's compliment-computed velocity
+  _accumulatedPositionRotQ8 += (int32_t)_immediateVelocityQ8;
+
+  if (!_gotFirstSample) {
+    DIAG_INFO("Initializing initial position: abs=%d, vel=%d, accum=%ld", absAngleQ8, _immediateVelocityQ8, _accumulatedPositionRotQ8);
   }
+  _gotFirstSample = true;
 
-  _lastAbsAngleQ16 = absAngleQ16;
-  _velocityBoxcar.add(_immediateVelocityQ16);
+  // Save the last sample to support the next velocity computation
+  _lastAbsAngleQ8 = absAngleQ8;
+
+  // Update a filtered view of the velocity
+  _velocityBoxcar.add(_immediateVelocityQ8);
 }
