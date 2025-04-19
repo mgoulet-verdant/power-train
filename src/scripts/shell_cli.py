@@ -106,7 +106,7 @@ class ShellCli:
         match = pattern.match(line)
         if match is not None:
             tick = int(match.group("tick"))
-            values = [int(v.strip(), 16) for v in match.group("values").split(",") if v.strip()]
+            values = [int(v.strip(), 10) for v in match.group("values").split(",") if v.strip()]
             return tick, values
         return None, None
 
