@@ -16,7 +16,7 @@
 Ams5600Encoder::Ams5600Encoder()
   : _adcSampleComplete(false),
     _gotFirstSample(false),
-    //_goInterrupt(false),
+    _gotInterrupt(false),
     _absAngleQ8(0),
     _lastAbsAngleQ8(0),
     _immediateVelocityQ8(0),
@@ -81,7 +81,7 @@ void Ams5600Encoder::reset() {
 
   _adcSampleComplete = false;
   _gotFirstSample = false;
-  //_goInterrupt = false;
+  _gotInterrupt = false;
   _absAngleQ8 = 0;
   _lastAbsAngleQ8 = 0;
   _immediateVelocityQ8 = 0;

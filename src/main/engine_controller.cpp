@@ -52,8 +52,6 @@ void EngineController::update() {
   if (checkCommandRequest()) {
     _trajectory.update();
     // TODO: Update PI controller
-  } else {
-    _trajectory.reset();
   }
 
   if (ControllerTimer::schedule(diagnosticTimer, 50)) {
@@ -66,12 +64,16 @@ void EngineController::update() {
 
 bool EngineController::checkCommandRequest() {
   if (_commandRequest != _commandResponse) {
-    if (_enableRequest) {
-      enableDrive();
-    } else {
-      disableDrive();
+    if (_enableRequest != _enableResponse) {
+      if (_enableRequest) {
+        getEncoder().reset();
+        _trajectory.reset();
+        enableDrive();
+      } else {
+        disableDrive();
+      }
+      _enableResponse = _enableRequest;
     }
-    _enableResponse = _enableRequest;
     _speedResponseRpsQ4 = _speedRequestRpsQ4;
     _accelResponseRpspsQ4 = _accelRequestRpspsQ4;
     DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseRpsQ4, _accelResponseRpspsQ4);
