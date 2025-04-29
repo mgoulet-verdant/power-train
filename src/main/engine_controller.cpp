@@ -11,10 +11,17 @@
 
 #include "util.h"
 
+// Motor pins
+#define IN1 6
+#define IN2 7
+#define ENA 5
+#define STANDBY 4
+
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
   : _trajectory(),
+    _motor(ENA, IN1, IN2),
     _commandRequest(0),
     _commandResponse(0),
     _enableRequest(false),
@@ -50,7 +57,7 @@ void EngineController::update() {
   getEncoder().update();
 
   if (checkCommandRequest()) {
-    _trajectory.update();
+    getTrajectory().update();
     // TODO: Update PI controller
   }
 
@@ -67,7 +74,7 @@ bool EngineController::checkCommandRequest() {
     if (_enableRequest != _enableResponse) {
       if (_enableRequest) {
         getEncoder().reset();
-        _trajectory.reset();
+        getTrajectory().reset();
         enableDrive();
       } else {
         disableDrive();
@@ -78,8 +85,8 @@ bool EngineController::checkCommandRequest() {
     _accelResponseRpspsQ4 = _accelRequestRpspsQ4;
     DIAG_INFO("Response: enabled: %d: 0x%x/0x%x", _enableResponse, _speedResponseRpsQ4, _accelResponseRpspsQ4);
 
-    _trajectory.setTargetSpeed(_speedResponseRpsQ4);
-    _trajectory.setAccel(_accelResponseRpspsQ4);
+    getTrajectory().setTargetSpeed(_speedResponseRpsQ4);
+    getTrajectory().setAccel(_accelResponseRpspsQ4);
     _commandResponse = _commandRequest;
   }
   return _enableResponse;
@@ -132,25 +139,25 @@ void EngineController::doPlot() {
   DIAG_PLOT("%ld", _tick);
 
   if (_trace.bits.trajectoryPosition) {
-    DIAG_PLOT(",%ld", _trajectory.getPosition());
+    DIAG_PLOT(",%ld", getTrajectory().getPosition());
   }
 
   if (_trace.bits.trajectorySpeed) {
-    DIAG_PLOT(",%ld", _trajectory.getCurrentSpeedRptQ24());
+    DIAG_PLOT(",%ld", getTrajectory().getCurrentSpeedRptQ24());
   }
 
   // TODO: These are all fake values
   if (_trace.bits.position) {
-    DIAG_PLOT(",%ld", _trajectory.getCorrectedPosition() >> 1);
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 1);
   }
   if (_trace.bits.command) {
-    DIAG_PLOT(",%ld", _trajectory.getCorrectedPosition() >> 2);
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 2);
   }
   if (_trace.bits.error) {
-    DIAG_PLOT(",%ld", _trajectory.getCorrectedPosition() >> 3);
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 3);
   }
   if (_trace.bits.integrator) {
-    DIAG_PLOT(",%ld", _trajectory.getCorrectedPosition() >> 4);
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 4);
   }
   if (_trace.bits.encoderAbsAngle) {
     DIAG_PLOT(",%d", getEncoder().getAbsAngle());

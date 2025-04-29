@@ -16,6 +16,12 @@ void Motor::init() {
   digitalWrite(_in2Pin, LOW);
 }
 
+/**
+ * Sets the duty cycle and direction of the motor.
+ *
+ * @param dutyQ8 The duty cycle in Q8 format. Positive values for forward, negative for reverse. The value is clamped to
+ * the range [-255, 255]. A value of 0 stops the motor while leaving it enabled.
+ */
 void Motor::setDuty(int16_t dutyQ8) {
   _dutyQ8 = dutyQ8;
   int16_t absDuty = abs(dutyQ8);

@@ -2,30 +2,12 @@
 #define ENGINE_CONTROLLER_H
 
 #include "ams5600.h"
+#include "motor.h"
+#include "trace.h"
 #include "trajectory.h"
 
 class EngineController {
 public:
-  typedef union {
-    struct {
-      uint16_t trajectoryPosition : 1;
-      uint16_t trajectorySpeed : 1;
-      uint16_t position : 1;
-      uint16_t command : 1;
-
-      uint16_t error : 1;
-      uint16_t integrator : 1;
-      uint16_t encoderAbsAngle : 1;
-      uint16_t encoderPosition : 1;
-
-      uint16_t encoderVelocity : 1;
-      uint16_t spare1 : 3;
-
-      uint16_t spare2 : 4;
-    } bits;
-    uint16_t value;
-  } Trace_t;
-
   static inline EngineController& instance() {
     static EngineController instance;
     return instance;
@@ -51,9 +33,12 @@ private:
   void doPlot();
 
   inline Ams5600Encoder& getEncoder() { return *p_encoder; }
+  inline Trajectory& getTrajectory() { return _trajectory; }
+  inline Motor& getMotor() { return _motor; }
 
   Trajectory _trajectory;
   Ams5600Encoder* p_encoder;
+  Motor _motor;
 
   uint16_t _fastTickCount;
 

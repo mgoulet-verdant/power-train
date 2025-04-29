@@ -39,6 +39,23 @@ void setup() {
 
 void loop() {
 
+  Trajectory t;
+  t.setTargetSpeed(5000.5 * 16.0);
+  t.setAccel(5050.5 * 16.0);
+  for (int tick = 0; tick < 1026; tick++) {
+    t.update();
+    DIAG_INFO(
+        //"%d, %ld, %ld, %ld, %ld, %ld", tick, t.getTargetSpeed(), t.getAccel(), t.getCurrentSpeedRptQ24(), t.getPosition(),
+        // t.getCorrectedPosition());
+        "%d, %ld, %ld, %ld",
+        tick,
+        t.getCurrentSpeedRptQ24(),
+        t.getPosition(),
+        t.getCorrectedPosition());
+  }
+  while (1)
+    ;
+
 #if 1
   Comms.update();
   bell.update();
@@ -69,7 +86,7 @@ void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
   EngineController::instance().requestRamp(speedRpsQ4, accelRpspsQ4);
 }
 
-void trainCommsOnTrace(EngineController::Trace_t trace) {
+void trainCommsOnTrace(Trace_t trace) {
   EngineController::instance().setTrace(trace);
 }
 

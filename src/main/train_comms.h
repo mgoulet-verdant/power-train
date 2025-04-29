@@ -11,10 +11,7 @@ public:
 
   void update();
 
-  enum Direction {
-    Forward = 0,
-    Reverse = 1
-  };
+  enum Direction { Forward = 0, Reverse = 1 };
 
   enum CommandType {
     CtrlCommand = 0,
@@ -114,7 +111,7 @@ void trainCommsOnActivateHeadlight() __attribute__((weak));
 void trainCommsOnDeactivateHeadlight() __attribute__((weak));
 void trainCommsOnTriggerFrontCoupler() __attribute__((weak));
 void trainCommsOnTriggerRearCoupler() __attribute__((weak));
-void trainCommsOnTrace(EngineController::Trace_t trace) __attribute__((weak));
+void trainCommsOnTrace(Trace_t trace) __attribute__((weak));
 void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) __attribute__((weak));
 
 extern TrainComms Comms;

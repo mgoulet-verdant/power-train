@@ -2,9 +2,9 @@
 
 #define DIAG_LVL DIAG_LVL_INFO
 #define DIAG_PREFIX "Trajectory: "
+#include "controller_timer.h"
 #include "diag.h"
 #include "simple_printf.h"
-#include "controller_timer.h"
 
 #include "trajectory.h"
 
@@ -15,48 +15,67 @@
 const int32_t ErrorFactorQ28 = CONTROLLER_TIMER_ERROR_FACTOR(28);
 
 Trajectory::Trajectory()
-    : _updateCounter(0),
-      _targetSpeedRptQ24(0),
-      _currSpeedRptQ24(0),
-      _remainderSpeedRptQ24(0),
-      _accelRpsptQ14(0),
-      _remainderErrorSpeedQ32(0),
-      _positionQ12(0),
-      _correctedPositionQ4(0) {
+  : _updateCounter(0),
+    _targetSpeedRptQ14(0),
+    _currSpeedRptQ14(0),
+    _remainderPositionRotQ24(0),
+    _accelRpsptQ14(0),
+    _currPositionRotQ8(0),
+    _currPositionRoundedRotQ8(0) {
   DIAG_INFO("errorFactorQ28=%ld", ErrorFactorQ28);
 }
 
-void Trajectory::setTargetSpeed(int16_t targetSpeedRpsQ4) {
+void Trajectory::setTargetSpeed(int32_t targetSpeedRpsQ4) {
   // Rot/sec Q4 is the same as rot/tick Q14
-  _targetSpeedRptQ24 = ((int32_t)targetSpeedRpsQ4) << 10;
-  DIAG_INFO("Set target speed to 0x%lx", _targetSpeedRptQ24);
+  _targetSpeedRptQ14 = targetSpeedRpsQ4 << 10;
+  DIAG_INFO("Set target speed to 0x%lx", _targetSpeedRptQ14);
 }
 
-void Trajectory::setAccel(int16_t accelRpspsQ4) {
+void Trajectory::setAccel(int32_t accelRpspsQ4) {
   // Rot/sec/sec Q4 is the same as rot/sec/tick Q14
-  _accelRpsptQ14 = (int32_t)accelRpspsQ4;
+  _accelRpsptQ14 = accelRpspsQ4;
   DIAG_INFO("Set target accel to 0x%lx", _accelRpsptQ14);
 }
 
 void Trajectory::reset() {
   _updateCounter = 0;
-  _targetSpeedRptQ24 = 0L;
-  _currSpeedRptQ24 = 0L;
-  _remainderSpeedRptQ24 = 0L;
+  _targetSpeedRptQ14 = 0L;
+  _currSpeedRptQ14 = 0L;
+  _remainderPositionRotQ24 = 0L;
   _accelRpsptQ14 = 0L;
-  _positionQ12 = 0L;
-  _correctedPositionQ4 = 0L;
-  _remainderErrorSpeedQ32 = 0L;
+  _currPositionRotQ8 = 0L;
+  _currPositionRoundedRotQ8 = 0L;
 }
 
 #if 1
+void Trajectory::update() {
+  if (_targetSpeedRptQ14 > 0 && _currSpeedRptQ14 < _targetSpeedRptQ14) {
+    _currSpeedRptQ14 += _accelRpsptQ14;
+    if (_currSpeedRptQ14 > _targetSpeedRptQ14) {
+      _currSpeedRptQ14 = _targetSpeedRptQ14;
+    }
+  } else if (_currSpeedRptQ14 > _targetSpeedRptQ14) {
+    _currSpeedRptQ14 -= _accelRpsptQ14;
+    if (_currSpeedRptQ14 < _targetSpeedRptQ14) {
+      _currSpeedRptQ14 = _targetSpeedRptQ14;
+    }
+  }
+
+  _remainderPositionRotQ24 = (_remainderPositionRotQ24 + _currSpeedRptQ14);
+  _currPositionRotQ8 += _remainderPositionRotQ24 >> 16;
+  _remainderPositionRotQ24 &= 0xFFFF;
+  _currPositionRoundedRotQ8 = _currPositionRotQ8 + ((_remainderPositionRotQ24 + 32768) >> 16);
+}
+#endif // 1 or 0
+
+#if 0
 void Trajectory::update() {
   // Regarding speed:
   //   - External speed request is -Q3
   //   - Every bit of speed command is 3 bits of speed, e.g. speed request of 16 == 128.
   //   - Encoder position is Q12, so there is no need for more resolution than Q12.
   //
-  // Regarding
+  // Regarding resolution:
   //   - The slowest acceleration should take at least 60 seconds to reach maximum speed.
   //   - If external accel is Q0, then that is 1 rot/sec/sec per external bit, which means 60 rot/sec after 60 seconds,
   //     which means it would take 1 minute to hit 3600 RPM, or ~90 sec to reach 5000 RPM - this is perfect.
@@ -68,33 +87,41 @@ void Trajectory::update() {
   //   - External accel value rot/sec/sec -Q3: 15 => 16 => 128 rot/sec/sec
   //   - Accel value rot/sec/sec Q0: 0 => 8 => ~20 seconds to get to 5000 RPM
 
-  // NOTE: Because time-base is 1024 Hz, any unit/sec in Q4 is the same as unit/tick Q14, so Q4 rps (rot/sec) is the
-  // same as Q14 rps/tick, or Q4 rpsps (rot/sec/sec) is the same as Q14 rpsps/tick.
+  // NOTE: Because the time-base is 1024 Hz(Q10 seconds), any unit/sec in Q4 is the same as unit/tick Q14, so Q4 rps
+  // (rot/sec) is the same as Q14 rps/tick, and Q4 rpsps (rot/sec/sec) is the same as Q14 rpspt (rot/sec/tick) which is
+  // the same as Q24 rptpt (rot/tick/tick). Therefore, the acceleration in Q4 rpsps, which is the same as Q14 rpspt
+  // which is the same as Q24 rptpt can simply be accumulated to the Q14 speed value at the Q10 update rate.
 
-  if (_targetSpeedRptQ24 > 0 && _currSpeedRptQ24 < _targetSpeedRptQ24) {
-    _currSpeedRptQ24 += _accelRpsptQ14;
-    if (_currSpeedRptQ24 > _targetSpeedRptQ24) {
-      _currSpeedRptQ24 = _targetSpeedRptQ24;
+  if (_targetSpeedRptQ14 > 0 && _currSpeedRptQ14 < _targetSpeedRptQ14) {
+    _currSpeedRptQ14 += _accelRpsptQ14;
+    if (_currSpeedRptQ14 > _targetSpeedRptQ14) {
+      _currSpeedRptQ14 = _targetSpeedRptQ14;
     }
-  } else if (_currSpeedRptQ24 > _targetSpeedRptQ24) {
-    _currSpeedRptQ24 -= _accelRpsptQ14;
-    if (_currSpeedRptQ24 < _targetSpeedRptQ24) {
-      _currSpeedRptQ24 = _targetSpeedRptQ24;
+  } else if (_currSpeedRptQ14 > _targetSpeedRptQ14) {
+    _currSpeedRptQ14 -= _accelRpsptQ14;
+    if (_currSpeedRptQ14 < _targetSpeedRptQ14) {
+      _currSpeedRptQ14 = _targetSpeedRptQ14;
     }
   }
 
   // Compute the immediate speed (dv/dt) by downshifting from Q24 to Q12 and rounding. Incorporate the accumulated
   // remainder which allows the Q12 position accumulator to effectively have Q24 resolution with quantization "resets".
-  int32_t diffRotQ12 = (_remainderSpeedRptQ24 + _currSpeedRptQ24 + (1L << 11)) >> 12;
+  int32_t diffRotQ12 = (_remainderSpeedRptQ24 + _currSpeedRptQ14 + (1L << 11)) >> 12;
 
   // Accumulate the remaining Q24 position that was lost in the downshift to Q12. This is a "carry" that will be
   // accounted for in the next run.
-  _remainderSpeedRptQ24 += _currSpeedRptQ24 - (diffRotQ12 << 12);
+  _remainderSpeedRptQ24 += _currSpeedRptQ14 - (diffRotQ12 << 12);
 
   _positionQ12 += diffRotQ12;
 
-  DIAG_DEBUG("% 6ld: curr=0x%lx, target=0x%lx, accel=0x%lx, pos=0x%lx, diff=0x%lx, remainer=%ld", _updateCounter,
-             _currSpeedRptQ24, _targetSpeedRptQ24, _accelRpsptQ14, _positionQ12, diffRotQ12, _remainderSpeedRptQ24);
+  DIAG_DEBUG("% 6ld: curr=0x%lx, target=0x%lx, accel=0x%lx, pos=0x%lx, diff=0x%lx, remainer=%ld",
+             _updateCounter,
+             _currSpeedRptQ14,
+             _targetSpeedRptQ14,
+             _accelRpsptQ14,
+             _positionQ12,
+             diffRotQ12,
+             _remainderSpeedRptQ24);
 
   _updateCounter++;
 }
