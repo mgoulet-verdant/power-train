@@ -1,3 +1,6 @@
+#ifndef MOTOR_H
+#define MOTOR_H
+
 #include "Arduino.h"
 
 class Motor {
@@ -13,3 +16,5 @@ private:
   uint8_t _in2Pin;
   int16_t _dutyQ8;
 };
+
+#endif // MOTOR_H

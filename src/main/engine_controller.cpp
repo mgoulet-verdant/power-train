@@ -37,6 +37,9 @@ EngineController::EngineController()
 
 void EngineController::init(Ams5600Encoder& encoder) {
   p_encoder = &encoder;
+
+  // DIAG_INFO("pi.kp=%ld, pi.ki=%ld, pi.kd=%ld", _piController.getKp(), _piController.getKi(), _piController.getKd());
+  DIAG_INFO("pi.foo=%ld", _piController.foo());
 }
 
 void EngineController::fastTickHandler(uint8_t tickPhase) {

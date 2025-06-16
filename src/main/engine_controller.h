@@ -3,6 +3,8 @@
 
 #include "ams5600.h"
 #include "motor.h"
+#include "pi_controller.h"
+#include "q.h"
 #include "trace.h"
 #include "trajectory.h"
 
@@ -39,6 +41,9 @@ private:
   Trajectory _trajectory;
   Ams5600Encoder* p_encoder;
   Motor _motor;
+  // constexpr Quple myQuple = {128, 16};
+  // PiController<myQuple, Q16(0.001), Q8(0.01), Q8(-1.0), Q8(1.0)> _piController;
+  PiController _piController;
 
   uint16_t _fastTickCount;
 

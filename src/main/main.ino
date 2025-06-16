@@ -6,55 +6,25 @@
 #include "controller_timer.h"
 #include "engine_controller.h"
 #include "train_comms.h"
+#include "util.h"
 
 #define DIAG_PREFIX "Main: "
-// #define DIAG_NO_AUTO_NEWLINE
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
-#define IN1 6
-#define IN2 7
-#define ENA 5
-#define STANDBY 4
-
 Bell bell(13, true);
+
+constexpr int numBitsFor32768 = computeBits(32768);
 
 void setup() {
   Comms.begin(115200);
   Ams5600Encoder::instance().init();
-  ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
   EngineController::instance().init(Ams5600Encoder::instance());
+  ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
   bell.begin(100, 400);
-
-  pinMode(IN1, OUTPUT);
-  pinMode(IN2, OUTPUT);
-  pinMode(ENA, OUTPUT);
-  pinMode(STANDBY, OUTPUT);
-
-  digitalWrite(IN1, 0);
-  digitalWrite(IN2, 0);
-  digitalWrite(ENA, 0);
-  digitalWrite(STANDBY, 1);
 }
 
 void loop() {
-
-  Trajectory t;
-  t.setTargetSpeed(5000.5 * 16.0);
-  t.setAccel(5050.5 * 16.0);
-  for (int tick = 0; tick < 1026; tick++) {
-    t.update();
-    DIAG_INFO(
-        //"%d, %ld, %ld, %ld, %ld, %ld", tick, t.getTargetSpeed(), t.getAccel(), t.getCurrentSpeedRptQ24(), t.getPosition(),
-        // t.getCorrectedPosition());
-        "%d, %ld, %ld, %ld",
-        tick,
-        t.getCurrentSpeedRptQ24(),
-        t.getPosition(),
-        t.getCorrectedPosition());
-  }
-  while (1)
-    ;
 
 #if 1
   Comms.update();

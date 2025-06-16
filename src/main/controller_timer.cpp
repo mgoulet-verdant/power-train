@@ -35,7 +35,13 @@
 
 #define TARGET_BASE_TICKS_PER_FAST_TICK_Q14 (BASE_FREQ / 10UL) * (1UL << 14) / (CONTROLLER_TIMER_TARGET_FAST_FREQ / 10UL) // 195.3125*Q14
 
-ControllerTimer::ControllerTimer() : _fastHandler(NULL), _slowHandler(NULL), _currFastTicks(0), _fastHandlerRequest(0), _fastHandlerResponse(0) {}
+ControllerTimer::ControllerTimer()
+  : _fastHandler(NULL),
+    _slowHandler(NULL),
+    _currFastTicks(0),
+    _fastHandlerRequest(0),
+    _fastHandlerResponse(0) {
+}
 
 void ControllerTimer::init(ControllerTimerFastHandler_t fastHandler, ControllerTimerSlowHandler_t slowHandler) {
   DIAG_INFO("Configuring TMR2 fastFreq %d, slowFreq %d", CONTROLLER_TIMER_TARGET_FAST_FREQ, CONTROLLER_TIMER_TARGET_SLOW_FREQ);
@@ -73,7 +79,9 @@ void ControllerTimer::init(ControllerTimerFastHandler_t fastHandler, ControllerT
 /**
  * Registered ISR that triggers at CONTROLLER_TIMER_FAST_FREQ Hz
  */
-ISR(TIMER2_COMPA_vect) { ControllerTimer::instance().handler(); }
+ISR(TIMER2_COMPA_vect) {
+  ControllerTimer::instance().handler();
+}
 
 void ControllerTimer::handler() {
   _fastHandlerRequest++;
@@ -86,9 +94,13 @@ void ControllerTimer::handler() {
   }
 }
 
-bool ControllerTimer::isExpired(Timer_t timer) { return (int16_t)(ControllerTimer::instance().ticks() - timer) >= 0; }
+bool ControllerTimer::isExpired(Timer_t timer) {
+  return (int16_t)(ControllerTimer::instance().ticks() - timer) >= 0;
+}
 
-void ControllerTimer::initTimer(Timer_t& timer, uint16_t delayTicks) { timer = ControllerTimer::instance().ticks() + delayTicks; }
+void ControllerTimer::initTimer(Timer_t& timer, uint16_t delayTicks) {
+  timer = ControllerTimer::instance().ticks() + delayTicks;
+}
 
 /**
  * Waits for fast ticks from the timer ISR and dispatches the fast-handler. Also waits for accumulated
