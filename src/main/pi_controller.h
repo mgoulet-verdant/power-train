@@ -44,111 +44,46 @@ struct Quple {
 // #endif // KMAXQ <= OUTPUT_Q
 
 constexpr int32_t KP = Q8(0.4);
-constexpr int32_t KI = Q16(0.001);
+constexpr int32_t KI = Q20(0.0001);
+constexpr int IShiftRight = 12;     // KI is Q20, so we need to shift right by 20 - 8 = 12 bits to normalize to Q8
+constexpr int OutputShiftRight = 8; // Output is Q8, so we need to shift right by 8 bits to normalize to Q8
+constexpr int32_t MaxOutput = Q8(1.0);
+constexpr int32_t MinOutput = Q8(-1.0);
 
 constexpr int32_t getMaxTerm(int32_t coeff) {
-  // return (1 << (31 - computeBits(coeff))) - 1;
   return (1L << (31 - computeBits(coeff))) - 1;
 }
 
 constexpr int32_t getMinTerm(int32_t coeff) {
-  // return (1 << (31 - computeBits(coeff))) - 1;
   return (1L << (31 - computeBits(coeff))) * -1L;
 }
 
-constexpr int32_t MaxPTerm = getMaxTerm(KP);
-constexpr int32_t MinPTerm = getMinTerm(KP);
-
-// constexpr normalizePTerm(int32_t pterm) {
-// }
+constexpr int32_t MaxPTermMultiplicand = getMaxTerm(KP);
+constexpr int32_t MinPTermMultiplicand = getMinTerm(KP);
+constexpr int32_t MaxITermMultiplicand = getMaxTerm(KI);
+constexpr int32_t MinITermMultiplicand = getMinTerm(KI);
 
 class PiController {
 public:
-  PiController()
-    : _error(0),
-      _lastError(0),
-      _integrator(0),
-      _saturation(Saturation::None) {
-    // static_assert(KP > 0, "KP must be positive");
-    // static_assert(KI > 0, "KI must be positive");
-
-    // static_assert(computeBits(KP) == 8);
-    //  static_assert(KP == 128);
-  }
+  PiController();
 
   enum class Saturation { None, Positive, Negative };
 
-  int32_t foo() const {
-    return MinPTerm;
-    // return computeBits(KP);
-  }
+  // Helper function to clip a value between min and max
+  static int32_t computeMaxSafeMultiplicand(int32_t value, int32_t min, int32_t max);
 
-  void reset() {
-    _error = 0;
-    _lastError = 0;
-    _integrator = 0;
-    _saturation = Saturation::None;
-  }
+  static int32_t safeAddI32(int32_t a, int32_t b);
 
-  int32_t compute(int32_t setpoint, int32_t actual) {
-    _error = setpoint - actual;
+  int32_t foo() const;
 
-    switch (_saturation) {
-    case Saturation::Positive:
-      if (_error < 0) {
-        _integrator += _error;
-      }
-      break;
-    case Saturation::Negative:
-      if (_error > 0) {
-        _integrator += _error;
-      }
-      break;
-    case Saturation::None:
-      // No saturation, integrate normally
-      _integrator += _error;
-      break;
-    }
+  void reset();
 
-    int32_t pTerm = KP * _error;
-    // KP* _error;
-    return 0;
-  }
-#if 0
-    int32_t derivative = _error - _lastError;
-    _lastError = _error;
-    int32_t dTerm = KD * derivative;
-
-    int32_t iTerm = KI * _integrator;
-
-    int32_t output = pTerm + iTerm + dTerm;
-
-    // Clamp output
-    if (output > MAX_OUTPUT) {
-      output = MAX_OUTPUT;
-      _saturation = Saturation::Positive;
-    } else if (output < MIN_OUTPUT) {
-      output = MIN_OUTPUT;
-      _saturation = Saturation::Negative;
-    } else {
-      _saturation = Saturation::None;
-    }
-
-    return output;
-  }
-
-  int32_t getKp() const { return 0; } // KP; }
-  int32_t getKi() const { return KI; }
-  int32_t getKd() const { return KD; }
-  int32_t getMaxOutput() const { return MAX_OUTPUT; }
-  int32_t getMinOutput() const { return MIN_OUTPUT; }
-
-#endif // 0
+  int32_t compute(int32_t setpoint, int32_t actual);
 
   // private:
-  int32_t _error;
-  int32_t _lastError;
-  int32_t _integrator;
+  int32_t _error = 0;
+  int32_t _lastError = 0;
+  int32_t _itermQ20 = 0;
   Saturation _saturation = Saturation::None;
 };
 

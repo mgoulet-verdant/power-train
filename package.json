@@ -6,7 +6,8 @@
   "scripts": {
     "format": "prettier --write .",
     "format:c": "clang-format -i src/**/*.c src/**/*.h",
-    "compile": "(cd src/main && arduino-cli compile --fqbn arduino:avr:nano ./main.ino)",
+    "compile": "(cd src/main && arduino-cli compile --fqbn arduino:avr:nano --verbose ./main.ino)",
+    "compile2": "arduino-cli compile --fqbn arduino:avr:nano --verbose src/main/main.ino",
     "upload": "npm run compile && PORT=$(arduino-cli board list | grep '/dev/cu.usbserial-\\d\\+' | awk '{print $1}') && arduino-cli upload --verbose  -p $PORT --fqbn arduino:avr:nano src/main/main.ino",
     "miniterm": "PORT=$(arduino-cli board list | grep '/dev/cu.usbserial-\\d\\+' | awk '{print $1}') && echo \"Running on $PORT\" && env .venv/bin/python src/scripts/miniterm.py $PORT",
     "miniterm-windows": "env src/scripts/.venv/Scripts/python src/scripts/miniterm.py COM5",
