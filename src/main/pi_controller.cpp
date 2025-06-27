@@ -1,3 +1,8 @@
+#define DIAG_PREFIX "PI: "
+#define DIAG_LVL DIAG_LVL_DEBUG
+// #define DIAG_BUFFER_MODE
+#include "diag.h"
+
 #include "pi_controller.h"
 
 PiController::PiController() {
@@ -6,6 +11,11 @@ PiController::PiController() {
 
   // static_assert(computeBits(KP) == 8);
   //  static_assert(KP == 128);
+  DIAG_DEBUG("KP=%ld, KI=%ld", KP, KI);
+  DIAG_DEBUG("MinPTermMultiplicand=%ld, MaxPTermMultiplicand=%ld", MinPTermMultiplicand, MaxPTermMultiplicand);
+  DIAG_DEBUG("MinITermMultiplicand=%ld, MaxITermMultiplicand=%ld", MinITermMultiplicand, MaxITermMultiplicand);
+  DIAG_DEBUG("IShiftRight=%d, OutputShiftRight=%d", IShiftRight, OutputShiftRight);
+  DIAG_DEBUG("MaxOutput=%ld, MinOutput=%ld", MaxOutput, MinOutput);
 }
 
 // Helper function to clip a value between min and max
@@ -40,8 +50,12 @@ void PiController::reset() {
 int32_t PiController::compute(int32_t setpoint, int32_t actual) {
   _error = setpoint - actual;
 
+  DIAG_DEBUG("setpoint=%ld, actual=%ld, error=%ld", setpoint, actual, _error);
+
   int32_t safePError = computeMaxSafeMultiplicand(_error, MinPTermMultiplicand, MaxPTermMultiplicand);
   int32_t pTermQ8 = KP * safePError;
+
+  DIAG_DEBUG("safePError=%ld, pTermQ8=%ld", safePError, pTermQ8);
 
   int32_t safeIError = computeMaxSafeMultiplicand(_error, MinITermMultiplicand, MaxITermMultiplicand);
   int32_t preAccumulatedITerm = KI * safeIError;
@@ -64,6 +78,8 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
   }
 
   int32_t itermQ8 = _itermQ20 >> IShiftRight; // Normalize to Q8
+  DIAG_DEBUG(
+      "safeIError=%ld, preAccumulatedITerm=%ld, itermQ20=%ld, itermQ8=%ld, sat=%d", safeIError, preAccumulatedITerm, _itermQ20, itermQ8, _saturation);
 
   int32_t outputQ8 = safeAddI32(pTermQ8, itermQ8);
   int32_t output = outputQ8 >> OutputShiftRight; // Normalize to Q0
@@ -77,6 +93,7 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
   } else {
     _saturation = Saturation::None;
   }
+  DIAG_DEBUG("outputQ8=%ld, output=%ld, sat=%d", outputQ8, output, _saturation);
 
   return output;
 }

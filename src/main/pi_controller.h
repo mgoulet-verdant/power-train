@@ -47,8 +47,8 @@ constexpr int32_t KP = Q8(0.4);
 constexpr int32_t KI = Q20(0.0001);
 constexpr int IShiftRight = 12;     // KI is Q20, so we need to shift right by 20 - 8 = 12 bits to normalize to Q8
 constexpr int OutputShiftRight = 8; // Output is Q8, so we need to shift right by 8 bits to normalize to Q8
-constexpr int32_t MaxOutput = Q8(1.0);
-constexpr int32_t MinOutput = Q8(-1.0);
+constexpr int32_t MaxOutput = Q8(1.0L) - 1;
+constexpr int32_t MinOutput = Q8(-1.0L) + 1;
 
 constexpr int32_t getMaxTerm(int32_t coeff) {
   return (1L << (31 - computeBits(coeff))) - 1;

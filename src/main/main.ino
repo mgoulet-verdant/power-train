@@ -22,6 +22,15 @@ void setup() {
   EngineController::instance().init(Ams5600Encoder::instance());
   ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
   bell.begin(100, 400);
+
+  PiController piController;
+  int32_t result;
+  for (int i = 0; i < 10; i++) {
+    result = piController.compute(Q8(100000), Q8(0));
+    DIAG_INFO("result=%d", result);
+  }
+  while (1)
+    ;
 }
 
 void loop() {
