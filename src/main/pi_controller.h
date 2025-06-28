@@ -12,6 +12,30 @@ struct Quple {
   constexpr Quple(int32_t c = 0, int qval = 0)
     : coeff(c),
       q(qval) {}
+
+  constexpr int32_t getMaxMultiplicand() { return (1L << (31 - computeBits(coeff))) - 1; }
+
+  constexpr int32_t getMinMultiplicand() { return (1L << (31 - computeBits(coeff))) * -1L; }
+
+  int32_t normalize(const Quple& thatQuple, int32_t thatValue) const {
+    if (q >= thatQuple.q) {
+      return thatValue << (q - thatQuple.q);
+    }
+    int shift = thatQuple.q - q;
+    int32_t rounding = (1L << (shift - 1));
+    return thatValue = (thatValue + rounding) >> shift;
+  }
+
+  int32_t computeSafeMultiplicand(int32_t value) const {
+    if (value > getMaxMultiplicand()) return getMaxMultiplicand();
+    if (value < getMinMultiplicand()) return getMinMultiplicand();
+    return value;
+  }
+
+  // int32_t computeSafeTerm(int32_t value) const { return (computeSafeMultiplicand(coeff * value) + (1 << (baseQ - 1)) >> baseQ); }
+  int32_t computeSafeTerm(int32_t value) const { return computeSafeMultiplicand(value) * coeff; }
+  // int32_t computeSafeTerm(int32_t value) const { return coeff * value; }
+
   // friend bool operator==(const Quple&, const Quple&) = default;
   int32_t coeff;
   int q;
@@ -43,8 +67,13 @@ struct Quple {
 // #define NORMALIZE_TERM_FOR_OUTPUT(term) (term >> (KMAXQ - OUTPUT_Q))
 // #endif // KMAXQ <= OUTPUT_Q
 
-constexpr int32_t KP = Q8(0.4);
-constexpr int32_t KI = Q20(0.0001);
+constexpr int Qbase = 8;
+constexpr Quple KpQuple(Q8(0.04), 8);
+constexpr Quple KiQuple(Q20(0.03), 20);
+constexpr Quple BaseQuple(Q8(1.0L), 8);
+
+constexpr int32_t KP = Q8(0.04);
+constexpr int32_t KI = Q20(0.00001);
 constexpr int IShiftRight = 12;     // KI is Q20, so we need to shift right by 20 - 8 = 12 bits to normalize to Q8
 constexpr int OutputShiftRight = 8; // Output is Q8, so we need to shift right by 8 bits to normalize to Q8
 constexpr int32_t MaxOutput = Q8(1.0L) - 1;
@@ -72,7 +101,7 @@ public:
   // Helper function to clip a value between min and max
   static int32_t computeMaxSafeMultiplicand(int32_t value, int32_t min, int32_t max);
 
-  static int32_t safeAddI32(int32_t a, int32_t b);
+  static int32_t safeAdd(int32_t a, int32_t b);
 
   int32_t foo() const;
 
@@ -83,7 +112,7 @@ public:
   // private:
   int32_t _error = 0;
   int32_t _lastError = 0;
-  int32_t _itermQ20 = 0;
+  int32_t _integrator = 0;
   Saturation _saturation = Saturation::None;
 };
 
