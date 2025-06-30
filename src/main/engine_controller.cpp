@@ -37,9 +37,6 @@ EngineController::EngineController()
 
 void EngineController::init(Ams5600Encoder& encoder) {
   p_encoder = &encoder;
-
-  // DIAG_INFO("pi.kp=%ld, pi.ki=%ld, pi.kd=%ld", _piController.getKp(), _piController.getKi(), _piController.getKd());
-  DIAG_INFO("pi.foo=%ld", _piController.foo());
 }
 
 void EngineController::fastTickHandler(uint8_t tickPhase) {
@@ -61,7 +58,8 @@ void EngineController::update() {
 
   if (checkCommandRequest()) {
     getTrajectory().update();
-    // TODO: Update PI controller
+    int32_t output = _piController.compute(getTrajectory().getCorrectedPosition(), getEncoder().getAccumulatedPositionRot());
+    _motor.setDuty((int16_t)output);
   }
 
   if (ControllerTimer::schedule(diagnosticTimer, 50)) {
@@ -142,7 +140,19 @@ void EngineController::doPlot() {
   DIAG_PLOT("%ld", _tick);
 
   if (_trace.bits.trajectoryPosition) {
-    DIAG_PLOT(",%ld", getTrajectory().getPosition());
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition());
+  }
+
+  if (_trace.bits.encoderPosition) {
+    DIAG_PLOT(",%ld", getEncoder().getAccumulatedPositionRot());
+  }
+
+  if (_trace.bits.command) {
+    DIAG_PLOT(",%ld", _piController.getOutput());
+  }
+
+  if (_trace.bits.error) {
+    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 3);
   }
 
   if (_trace.bits.trajectorySpeed) {
@@ -153,22 +163,13 @@ void EngineController::doPlot() {
   if (_trace.bits.position) {
     DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 1);
   }
-  if (_trace.bits.command) {
-    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 2);
-  }
-  if (_trace.bits.error) {
-    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 3);
-  }
   if (_trace.bits.integrator) {
     DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 4);
   }
-  if (_trace.bits.encoderAbsAngle) {
+  if (_trace.bits.encoderAngle) {
     DIAG_PLOT(",%d", getEncoder().getAbsAngle());
   }
-  if (_trace.bits.encoderPosition) {
-    DIAG_PLOT(",%ld", getEncoder().getAccumulatedPositionRot());
-  }
-  if (_trace.bits.encoderVelocity) {
+  if (_trace.bits.encoderSpeed) {
     DIAG_PLOT(",%d", getEncoder().getVelocity());
   }
 

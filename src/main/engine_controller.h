@@ -41,9 +41,14 @@ private:
   Trajectory _trajectory;
   Ams5600Encoder* p_encoder;
   Motor _motor;
-  // constexpr Quple myQuple = {128, 16};
-  // PiController<myQuple, Q16(0.001), Q8(0.01), Q8(-1.0), Q8(1.0)> _piController;
-  PiController _piController;
+
+  static constexpr q_t BaseQ = 8;
+  static constexpr int32_t MaxOutput = Q8(1.0L) - 1;
+  static constexpr int32_t MinOutput = Q8(-1.0L) + 1;
+#define KPQPAIR QPAIR(8, 0.04)
+#define KIQPAIR QPAIR(20, 0.03)
+
+  PiController<BaseQ, KPQPAIR, KPQPAIR, MinOutput, MaxOutput> _piController;
 
   uint16_t _fastTickCount;
 

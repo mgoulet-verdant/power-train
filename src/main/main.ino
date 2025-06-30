@@ -16,6 +16,12 @@ Bell bell(13, true);
 
 constexpr int numBitsFor32768 = computeBits(32768);
 
+constexpr q_t BaseQ = 8;
+constexpr int32_t MaxOutput = Q8(1.0L) - 1;
+constexpr int32_t MinOutput = Q8(-1.0L) + 1;
+#define QPAIR_KP QPAIR(8, 0.04)
+#define QPAIR_KI QPAIR(20, 0.03)
+
 void setup() {
   Comms.begin(115200);
   Ams5600Encoder::instance().init();
@@ -23,7 +29,7 @@ void setup() {
   ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
   bell.begin(100, 400);
 
-  PiController piController;
+  PiController<BaseQ, KPQPAIR, QPAIR_KI, MinOutput, MaxOutput> piController;
   int32_t result;
   for (int i = 0; i < 100; i++) {
     result = piController.compute(Q8(100), Q8(0));

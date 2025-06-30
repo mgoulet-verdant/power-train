@@ -5,115 +5,124 @@
 #include "q.h"
 #include "util.h"
 
-#define MAKE_QPAIR(N, VALUE) Q##N(VALUE), N
-#define MAKE_Q(N, VALUE) Q##N(VALUE)
+#define DIAG_PREFIX "PI: "
+#define DIAG_LVL DIAG_LVL_DEBUG
+// #define DIAG_BUFFER_MODE
+#include "diag.h"
 
-struct Quple {
-  constexpr Quple(int32_t c = 0, int qval = 0)
-    : coeff(c),
-      q(qval) {}
-
-  constexpr int32_t getMaxMultiplicand() { return (1L << (31 - computeBits(coeff))) - 1; }
-
-  constexpr int32_t getMinMultiplicand() { return (1L << (31 - computeBits(coeff))) * -1L; }
-
-  int32_t normalize(const Quple& thatQuple, int32_t thatValue) const {
-    if (q >= thatQuple.q) {
-      return thatValue << (q - thatQuple.q);
-    }
-    int shift = thatQuple.q - q;
-    int32_t rounding = (1L << (shift - 1));
-    return thatValue = (thatValue + rounding) >> shift;
-  }
-
-  int32_t computeSafeMultiplicand(int32_t value) const {
-    if (value > getMaxMultiplicand()) return getMaxMultiplicand();
-    if (value < getMinMultiplicand()) return getMinMultiplicand();
-    return value;
-  }
-
-  // int32_t computeSafeTerm(int32_t value) const { return (computeSafeMultiplicand(coeff * value) + (1 << (baseQ - 1)) >> baseQ); }
-  int32_t computeSafeTerm(int32_t value) const { return computeSafeMultiplicand(value) * coeff; }
-  // int32_t computeSafeTerm(int32_t value) const { return coeff * value; }
-
-  // friend bool operator==(const Quple&, const Quple&) = default;
-  int32_t coeff;
-  int q;
-};
-
-// #define KPQ 8
-// #define KP MAKE_Q(KQP, 0.01)
-
-// #define KIQ 16
-// #define KI MAKE_Q(KIQ, 0.001)
-
-// #define KD Q8(0.01)
-
-// #define OUTPUT_Q 8
-// #define MAX_OUTPUT MAKE_Q(OUTPUT_Q, 1.0)
-// #define MIN_OUTPUT MAKE_Q(OUTPUT_Q, -1.0)
-
-// #if KPQ > KIQ
-// #define KMAXQ KPQ
-// #define NORMALIZE_P(pterm) (pterm)
-// #define NORMALIZE_I(iterm) (iterm << (KPQ - KIQ))
-// #else
-// #define KMAXQ KIQ
-// #define NORMALIZE_P(pterm) (pterm << (KIQ - KPQ))
-// #define NORMALIZE_I(iterm) (iterm)
-// #endif
-
-// #if KMAXQ > OUTPUT_Q
-// #define NORMALIZE_TERM_FOR_OUTPUT(term) (term >> (KMAXQ - OUTPUT_Q))
-// #endif // KMAXQ <= OUTPUT_Q
-
-constexpr int Qbase = 8;
-constexpr Quple KpQuple(Q8(0.04), 8);
-constexpr Quple KiQuple(Q20(0.03), 20);
-constexpr Quple BaseQuple(Q8(1.0L), 8);
-
-constexpr int32_t KP = Q8(0.04);
-constexpr int32_t KI = Q20(0.00001);
-constexpr int IShiftRight = 12;     // KI is Q20, so we need to shift right by 20 - 8 = 12 bits to normalize to Q8
-constexpr int OutputShiftRight = 8; // Output is Q8, so we need to shift right by 8 bits to normalize to Q8
-constexpr int32_t MaxOutput = Q8(1.0L) - 1;
-constexpr int32_t MinOutput = Q8(-1.0L) + 1;
-
-constexpr int32_t getMaxTerm(int32_t coeff) {
-  return (1L << (31 - computeBits(coeff))) - 1;
-}
-
-constexpr int32_t getMinTerm(int32_t coeff) {
-  return (1L << (31 - computeBits(coeff))) * -1L;
-}
-
-constexpr int32_t MaxPTermMultiplicand = getMaxTerm(KP);
-constexpr int32_t MinPTermMultiplicand = getMinTerm(KP);
-constexpr int32_t MaxITermMultiplicand = getMaxTerm(KI);
-constexpr int32_t MinITermMultiplicand = getMinTerm(KI);
-
+template <int BASEQ, q_t KPQ, int32_t KP, q_t KIQ, int32_t KI, int32_t MIN_OUTPUT, int32_t MAX_OUTPUT>
 class PiController {
 public:
-  PiController();
+  PiController() {
+    // static_assert(KP > 0, "KP must be positive");
+    // static_assert(KI > 0, "KI must be positive");
+
+    // static_assert(computeBits(KP) == 8);
+    //  static_assert(KP == 128);
+    DIAG_DEBUG("KP=%ld, KI=%ld", KpQuple.coeff, KiQuple.coeff);
+    DIAG_DEBUG("MinPTermMultiplicand=%ld, MaxPTermMultiplicand=%ld", KpQuple.getMinMultiplicand(), KpQuple.getMaxMultiplicand());
+    DIAG_DEBUG("MinITermMultiplicand=%ld, MaxITermMultiplicand=%ld", KiQuple.getMinMultiplicand(), KiQuple.getMaxMultiplicand());
+    DIAG_DEBUG("MaxOutput=%ld, MinOutput=%ld", MAX_OUTPUT, MIN_OUTPUT);
+  }
 
   enum class Saturation { None, Positive, Negative };
 
   // Helper function to clip a value between min and max
-  static int32_t computeMaxSafeMultiplicand(int32_t value, int32_t min, int32_t max);
+  static int32_t computeMaxSafeMultiplicand(int32_t value, int32_t min, int32_t max) {
+    if (value > max) return max;
+    if (value < min) return min;
+    return value;
+  }
 
-  static int32_t safeAdd(int32_t a, int32_t b);
+  static int32_t safeAdd(int32_t a, int32_t b) {
+    if (a > 0 && b > 0 && a > INT32_MAX - b) {
+      return INT32_MAX; // Overflow
+    }
+    if (a < 0 && b < 0 && a < INT32_MIN - b) {
+      return INT32_MIN; // Underflow
+    }
+    return a + b;
+  }
 
-  int32_t foo() const;
+  void reset() {
+    _error = 0;
+    _lastError = 0;
+    _integrator = 0;
+    _saturation = Saturation::None;
+    _output = 0;
+  }
 
-  void reset();
+  int32_t compute(int32_t setpoint, int32_t actual) {
+    _error = setpoint - actual;
 
-  int32_t compute(int32_t setpoint, int32_t actual);
+    DIAG_DEBUG("setpoint=%ld, actual=%ld, error=%ld", setpoint, actual, _error);
 
-  // private:
+    int32_t pTerm = KpQuple.computeSafeTerm(_error);
+
+    DIAG_DEBUG("pTerm=%ld", pTerm);
+
+    int32_t rawITerm = KiQuple.computeSafeTerm(_error);
+    int32_t preAccumulatedITerm = KpQuple.normalize(KiQuple, rawITerm);
+
+    switch (_saturation) {
+    case Saturation::Positive:
+      if (preAccumulatedITerm < 0) {
+        _integrator += preAccumulatedITerm; // Safe to assume integrator will drop, so regular add
+      }
+      break;
+    case Saturation::Negative:
+      if (preAccumulatedITerm > 0) {
+        _integrator += preAccumulatedITerm; // Safe to assume integrator will grow, so regular add
+      }
+      break;
+    case Saturation::None:
+      // No saturation, integrate normally
+      _integrator = safeAdd(_integrator, preAccumulatedITerm);
+      break;
+    }
+
+    // int32_t normalizedITerm = KpQuple.normalize(KiQuple, _integrator);
+    DIAG_DEBUG("preAccumulatedITerm=%ld, _integrator=%ld, sat=%d", preAccumulatedITerm, _integrator, _saturation);
+
+    int32_t output = ZeroQuple.normalize(KpQuple, safeAdd(pTerm, _integrator));
+    int32_t outputBase = ZeroQuple.normalize(BaseQuple, output);
+    int32_t _output = outputBase;
+
+    if (outputBase > MAX_OUTPUT) {
+      _output = MAX_OUTPUT;
+      _saturation = Saturation::Positive;
+    } else if (outputBase < MIN_OUTPUT) {
+      _output = MIN_OUTPUT;
+      _saturation = Saturation::Negative;
+    } else {
+      _saturation = Saturation::None;
+    }
+    DIAG_DEBUG("output=%ld, outputBase=%ld, _output=%ld, sat=%d", output, outputBase, _output, _saturation);
+
+    return _output;
+  }
+
+  int32_t getError() const { return _error; }
+  int32_t getLastError() const { return _lastError; }
+  int32_t getIntegrator() const { return _integrator; }
+  Saturation getSaturation() const { return _saturation; }
+  int32_t getOutput() const { return _output; }
+
+private:
+  static constexpr Quple KpQuple = Quple(KP, KPQ);
+  static constexpr Quple KiQuple = Quple(KI, KIQ);
+
+  // The base Q-value for the input data
+  static constexpr Quple BaseQuple = Quple(Q0(1.0L), BASEQ);
+
   int32_t _error = 0;
   int32_t _lastError = 0;
   int32_t _integrator = 0;
+  int32_t _output = 0;
   Saturation _saturation = Saturation::None;
 };
+
+#undef DIAG_PREFIX
+#undef DIAG_LVL
 
 #endif // PI_CONTROLLER_H

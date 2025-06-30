@@ -5,6 +5,8 @@
 
 #include "pi_controller.h"
 
+#if 0
+
 PiController::PiController() {
   // static_assert(KP > 0, "KP must be positive");
   // static_assert(KI > 0, "KI must be positive");
@@ -15,6 +17,8 @@ PiController::PiController() {
   DIAG_DEBUG("MinPTermMultiplicand=%ld, MaxPTermMultiplicand=%ld", KpQuple.getMinMultiplicand(), KpQuple.getMaxMultiplicand());
   DIAG_DEBUG("MinITermMultiplicand=%ld, MaxITermMultiplicand=%ld", KiQuple.getMinMultiplicand(), KiQuple.getMaxMultiplicand());
   DIAG_DEBUG("MaxOutput=%ld, MinOutput=%ld", MaxOutput, MinOutput);
+
+  PiController2<32, MAKE_Q_PAIR(8, 0.04)> myPiController2;
 }
 
 // Helper function to clip a value between min and max
@@ -34,11 +38,6 @@ int32_t PiController::safeAdd(int32_t a, int32_t b) {
   return a + b;
 }
 
-int32_t PiController::foo() const {
-  return MinPTermMultiplicand;
-  // return computeBits(KP);
-}
-
 void PiController::reset() {
   _error = 0;
   _lastError = 0;
@@ -56,9 +55,6 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
   DIAG_DEBUG("pTerm=%ld", pTerm);
 
   int32_t rawITerm = KiQuple.computeSafeTerm(_error);
-
-  int32_t rawITerm2 = KiQuple.coeff * _error;
-
   int32_t preAccumulatedITerm = KpQuple.normalize(KiQuple, rawITerm);
 
   switch (_saturation) {
@@ -79,18 +75,10 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
   }
 
   // int32_t normalizedITerm = KpQuple.normalize(KiQuple, _integrator);
-  DIAG_DEBUG("rawITerm=%ld, rawITerm2=%ld, KI=%ld, maxmult=%ld, preAccumulatedITerm=%ld, _integrator=%ld, sat=%d",
-             rawITerm,
-             rawITerm2,
-             KiQuple.coeff,
-             KiQuple.getMaxMultiplicand(),
-             preAccumulatedITerm,
-             _integrator,
-             _saturation);
+  DIAG_DEBUG("preAccumulatedITerm=%ld, _integrator=%ld, sat=%d", preAccumulatedITerm, _integrator, _saturation);
 
-  Quple zeroQuple(1, 0);
-  int32_t output = zeroQuple.normalize(KpQuple, safeAdd(pTerm, _integrator));
-  int32_t outputBase = zeroQuple.normalize(BaseQuple, output);
+  int32_t output = ZeroQuple.normalize(KpQuple, safeAdd(pTerm, _integrator));
+  int32_t outputBase = ZeroQuple.normalize(BaseQuple, output);
   int32_t outputBaseCapped = outputBase;
 
   if (outputBase > MaxOutput) {
@@ -106,3 +94,5 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
 
   return outputBaseCapped;
 }
+
+#endif // 0
