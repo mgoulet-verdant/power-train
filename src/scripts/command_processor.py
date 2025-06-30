@@ -41,6 +41,16 @@ class CommandProcessor:
                 action=self.indicate_control_command,
             ),
             Command(
+                "openloop",
+                "Enables or disables open-loop control of the train",
+                [
+                    CommandParameter("enable", (0, 1), 0),
+                    CommandParameter("motor_command", (-255, 255), 0),
+                    CommandParameter("direction", (0, 1), 0),
+                ],
+                action=self.indicate_openloop_command,
+            ),
+            Command(
                 "ramp",
                 "Commands the train speed and acceleration from the current speed and position",
                 [
@@ -72,6 +82,7 @@ class CommandProcessor:
         ]
         self.is_control_command = False
         self.is_ramp_command = False
+        self.is_openloop_command = False
         self.print_trace = False
 
         self.sleep_handler = None
@@ -97,6 +108,7 @@ class CommandProcessor:
         ctrl_command_value |= (self.get_command("headlight").value & 1) << 4
         ctrl_command_value |= (self.get_command("front").value & 1) << 5
         ctrl_command_value |= (self.get_command("rear").value & 1) << 6
+
         ctrl_command_value |= (self.get_command("trace").value & 0xFFFF) << 16
 
         return ctrl_command_value.to_bytes(4, byteorder="little")
@@ -116,6 +128,24 @@ class CommandProcessor:
         ramp_command_value |= speedbits << 16
         return ramp_command_value.to_bytes(4, byteorder="little")
 
+    def get_openloop_command_bytes(self):
+        if not self.is_openloop_command:
+            return None
+        self.is_openloop_command = False
+
+        openloop_command = self.get_command("openloop")
+
+        openloop_command_value = 0
+        openloop_command_value |= (2 & 3) << 0  # 2-bit '1' indicates RampCommand_t
+        open_loop_enabled = openloop_command.get_value("enable")
+        open_loop_direction = openloop_command.get_value("direction")
+        open_loop_command = openloop_command.get_value("motor_command")
+        openloop_command_value |= (open_loop_enabled & 1) << 2
+        openloop_command_value |= (open_loop_direction & 1) << 3
+        openloop_command_value |= (open_loop_command & 0xFF) << 8
+
+        return openloop_command_value.to_bytes(4, byteorder="little")
+
     def handle_help(self, _):
         self.help()
 
@@ -129,6 +159,9 @@ class CommandProcessor:
 
     def indicate_ramp_command(self, _):
         self.is_ramp_command = True
+
+    def indicate_openloop_command(self, _):
+        self.is_openloop_command = True
 
     def handle_sleep(self, params):
         if self.sleep_handler is not None:

@@ -93,6 +93,9 @@ void TrainComms::processAssembledData() {
   case CommandType::RampCommand:
     lastCommand = _lastRampCommand;
     break;
+  case OpenLoop:
+    lastCommand = _lastControlCommand;
+    break;
   default:
     DIAG_ERROR("Unknown command type: %d", commandType);
     return;
@@ -103,7 +106,8 @@ void TrainComms::processAssembledData() {
 
   // If there are any changed values, check each possible one
   if (changed.value32 > 0) {
-    if (commandType == CommandType::CtrlCommand) {
+    switch (commandType) {
+    case CommandType::CtrlCommand: {
       DIAG_DEBUG("Changed control value: 0x%04lX", changed);
       checkChangedActivateBell(changed.ctrlCommand);
       checkChangedActivateTrain(changed.ctrlCommand);
@@ -112,14 +116,25 @@ void TrainComms::processAssembledData() {
       checkChangedTrace(changed.ctrlCommand);
       // Store the current command as the last control command value so a change can be detected again
       _lastControlCommand.value32 = _command.value32;
-    } else if (commandType == CommandType::RampCommand) {
+      break;
+    }
+    case CommandType::RampCommand: {
       DIAG_DEBUG("Changed ramp value: 0x%04lX", changed);
       checkChangedSpeedAccel(changed.rampCommand);
       // Store the current command as the last ramp command value so a change can be detected again
       _lastRampCommand.value32 = _command.value32;
-    } else {
+      break;
+    }
+    case CommandType::OpenLoop: {
+      DIAG_DEBUG("Changed open loop value: 0x%04lX", changed);
+      checkChangedOpenLoop(changed.openLoopCommand);
+      _lastOpenLoopCommand.value32 = _command.value32;
+      break;
+    }
+    default:
       // Impossible; already checked
       DIAG_ERROR("Unknown command type: %d", _command.generic.bits.commandType);
+      break;
     }
   }
 }
@@ -166,17 +181,19 @@ void TrainComms::checkChangedActivateCouplers(TrainComms::CtrlCommand_t changed)
   if (changed.bits.triggerFrontCoupler) {
     if (_command.ctrlCommand.bits.triggerFrontCoupler) {
       DIAG_INFO("Triggering front coupler");
-      trainCommsOnTriggerFrontCoupler();
+      trainCommsOnTriggerFrontCoupler(true);
     } else {
       DIAG_INFO("Reset trigger front coupler");
+      trainCommsOnTriggerFrontCoupler(false);
     }
   }
   if (changed.bits.triggerRearCoupler) {
     if (_command.ctrlCommand.bits.triggerRearCoupler) {
       DIAG_INFO("Triggering rear coupler");
-      trainCommsOnTriggerRearCoupler();
+      trainCommsOnTriggerRearCoupler(true);
     } else {
       DIAG_INFO("Reset trigger rear coupler");
+      trainCommsOnTriggerRearCoupler(false);
     }
   }
 }
@@ -186,6 +203,23 @@ void TrainComms::checkChangedSpeedAccel(TrainComms::RampCommand_t changed) {
   if (changed.bits.accelRpspsQ4 || changed.bits.speedRpsQ4) {
     DIAG_INFO("Speed: 0x%x, accel: 0x%x", _command.rampCommand.bits.speedRpsQ4, _command.rampCommand.bits.accelRpspsQ4);
     trainCommsOnSpeedAccelCommand((int16_t)_command.rampCommand.bits.speedRpsQ4, (int16_t)_command.rampCommand.bits.accelRpspsQ4);
+  }
+}
+
+void TrainComms::checkChangedOpenLoop(TrainComms::OpenLoopCommand_t changed) {
+  if (changed.bits.openLoopEnabled || changed.bits.openLoopMotorCommand || changed.bits.openLoopDirection) {
+    if (_command.openLoopCommand.bits.openLoopEnabled) {
+      int direction = _command.openLoopCommand.bits.openLoopDirection;
+      int16_t motorCommand = (int16_t)_command.openLoopCommand.bits.openLoopMotorCommand;
+      DIAG_INFO("Enabling open loop mode: direction=%d, speed=%d", direction, motorCommand);
+      if (_command.openLoopCommand.bits.openLoopDirection) {
+        motorCommand = -motorCommand; // Reverse direction if the bit is set
+      }
+      EngineController::instance().enableOpenLoop(motorCommand);
+    } else {
+      DIAG_INFO("Disabling open loop mode");
+      EngineController::instance().disableOpenLoop();
+    }
   }
 }
 
@@ -211,9 +245,9 @@ void trainCommsOnActivateHeadlight() {
 }
 void trainCommsOnDeactivateHeadlight() {
 }
-void trainCommsOnTriggerFrontCoupler() {
+void trainCommsOnTriggerFrontCoupler(bool enable) {
 }
-void trainCommsOnTriggerRearCoupler() {
+void trainCommsOnTriggerRearCoupler(bool enable) {
 }
 void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
 }

@@ -11,7 +11,9 @@
       "program": "${file}",
       "python": "${workspaceFolder}/.venv/bin/python",
       "console": "integratedTerminal",
-      "args": ["${command:pickArgs}"]
+      "args": [
+        "${command:pickArgs}"
+      ]
     },
     {
       "name": "Python Debugger: miniterm",
@@ -20,7 +22,9 @@
       "program": "${workspaceFolder}/src/scripts/miniterm.py",
       "python": "${workspaceFolder}/.venv/bin/python",
       "console": "integratedTerminal",
-      "args": ["/dev/cu.usbserial-1440"]
+      "args": [
+        "/dev/cu.usbserial-1410"
+      ]
     }
   ]
 }

@@ -23,6 +23,8 @@ public:
   void requestDisable();
   bool isEnabled();
   void setTrace(Trace_t);
+  void enableOpenLoop(int16_t motorCommand);
+  void disableOpenLoop();
 
   static void fastTickHandler(uint8_t tickPhase);
   static void slowTickHandler();
@@ -41,6 +43,7 @@ private:
   Trajectory _trajectory;
   Ams5600Encoder* p_encoder;
   Motor _motor;
+  bool _openLoopEnabled;
 
   static constexpr q_t BaseQ = 8;
   static constexpr int32_t MaxOutput = Q8(1.0L) - 1;
@@ -48,7 +51,7 @@ private:
 #define KPQPAIR QPAIR(8, 0.04)
 #define KIQPAIR QPAIR(20, 0.03)
 
-  PiController<BaseQ, KPQPAIR, KPQPAIR, MinOutput, MaxOutput> _piController;
+  PiController _piController;
 
   uint16_t _fastTickCount;
 

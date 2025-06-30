@@ -133,6 +133,9 @@ class ShellCli:
         bytes = self.command_processor.get_ramp_command_bytes()
         self.send_payload_bytes(bytes) if bytes else None
 
+        bytes = self.command_processor.get_openloop_command_bytes()
+        self.send_payload_bytes(bytes) if bytes else None
+
     def send_payload_bytes(self, bytes):
         bytes = b'\xEB' + bytes
         hash = crc8.crc8()

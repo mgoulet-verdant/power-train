@@ -1,31 +1,26 @@
 #define DIAG_PREFIX "PI: "
-#define DIAG_LVL DIAG_LVL_DEBUG
+#define DIAG_LVL DIAG_LVL_INFO
 // #define DIAG_BUFFER_MODE
 #include "diag.h"
 
 #include "pi_controller.h"
 
-#if 0
+#if 1
 
 PiController::PiController() {
-  // static_assert(KP > 0, "KP must be positive");
-  // static_assert(KI > 0, "KI must be positive");
 
-  // static_assert(computeBits(KP) == 8);
-  //  static_assert(KP == 128);
-  DIAG_DEBUG("KP=%ld, KI=%ld", KpQuple.coeff, KiQuple.coeff);
-  DIAG_DEBUG("MinPTermMultiplicand=%ld, MaxPTermMultiplicand=%ld", KpQuple.getMinMultiplicand(), KpQuple.getMaxMultiplicand());
-  DIAG_DEBUG("MinITermMultiplicand=%ld, MaxITermMultiplicand=%ld", KiQuple.getMinMultiplicand(), KiQuple.getMaxMultiplicand());
-  DIAG_DEBUG("MaxOutput=%ld, MinOutput=%ld", MaxOutput, MinOutput);
-
-  PiController2<32, MAKE_Q_PAIR(8, 0.04)> myPiController2;
+  DIAG_INFO("KP=%ld, KI=%ld", KpQuple.coeff, KiQuple.coeff);
+  DIAG_INFO("MinPTermMultiplicand=%ld, MaxPTermMultiplicand=%ld", KpQuple.getMinMultiplicand(), KpQuple.getMaxMultiplicand());
+  DIAG_INFO("MinITermMultiplicand=%ld, MaxITermMultiplicand=%ld", KiQuple.getMinMultiplicand(), KiQuple.getMaxMultiplicand());
+  DIAG_INFO("MaxOutput=%ld, MinOutput=%ld", MaxOutput, MinOutput);
 }
 
-// Helper function to clip a value between min and max
-int32_t PiController::computeMaxSafeMultiplicand(int32_t value, int32_t min, int32_t max) {
-  if (value > max) return max;
-  if (value < min) return min;
-  return value;
+void PiController::reset() {
+  _error = 0;
+  _lastError = 0;
+  _integrator = 0;
+  _saturation = Saturation::None;
+  _output = 0;
 }
 
 int32_t PiController::safeAdd(int32_t a, int32_t b) {
@@ -36,13 +31,6 @@ int32_t PiController::safeAdd(int32_t a, int32_t b) {
     return INT32_MIN; // Underflow
   }
   return a + b;
-}
-
-void PiController::reset() {
-  _error = 0;
-  _lastError = 0;
-  _integrator = 0;
-  _saturation = Saturation::None;
 }
 
 int32_t PiController::compute(int32_t setpoint, int32_t actual) {
@@ -79,20 +67,20 @@ int32_t PiController::compute(int32_t setpoint, int32_t actual) {
 
   int32_t output = ZeroQuple.normalize(KpQuple, safeAdd(pTerm, _integrator));
   int32_t outputBase = ZeroQuple.normalize(BaseQuple, output);
-  int32_t outputBaseCapped = outputBase;
+  _output = outputBase;
 
   if (outputBase > MaxOutput) {
-    outputBaseCapped = MaxOutput;
+    _output = MaxOutput;
     _saturation = Saturation::Positive;
   } else if (outputBase < MinOutput) {
-    outputBaseCapped = MinOutput;
+    _output = MinOutput;
     _saturation = Saturation::Negative;
   } else {
     _saturation = Saturation::None;
   }
-  DIAG_DEBUG("output=%ld, outputBase=%ld, outputBaseCapped=%ld, sat=%d", output, outputBase, outputBaseCapped, _saturation);
+  DIAG_DEBUG("output=%ld, outputBase=%ld, _output=%ld, sat=%d", output, outputBase, _output, _saturation);
 
-  return outputBaseCapped;
+  return _output;
 }
 
 #endif // 0

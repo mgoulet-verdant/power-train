@@ -16,7 +16,7 @@ public:
   enum CommandType {
     CtrlCommand = 0,
     RampCommand = 1,
-    Spare1 = 2,
+    OpenLoop = 2,
     Spare2 = 3,
   };
 
@@ -40,9 +40,9 @@ public:
       uint8_t activateHeadlight : 1;
       uint8_t triggerFrontCoupler : 1;
       uint8_t triggerRearCoupler : 1;
-      uint8_t spare1 : 1;
-      uint8_t spare2 : 8;
-      uint8_t spare3 : 8;
+      uint8_t openLoopDirection : 1;
+      uint8_t openLoopMotorCommand : 8;
+      uint8_t spare3 : 7;
       uint8_t spare4 : 8;
       // uint8_t trace : 16;
     } bits;
@@ -63,9 +63,23 @@ public:
 
   typedef union {
     uint32_t value32;
+    struct {
+      uint8_t commandType : 2; // See CommandType enum
+      uint8_t openLoopEnabled : 1;
+      uint8_t openLoopDirection : 1; // 0 = forward, 1 = reverse
+      uint8_t spare1 : 4;            // Spare bits
+      uint8_t openLoopMotorCommand : 8;
+      uint8_t spare2 : 8; // Spare bits
+      uint8_t spare3 : 8;
+    } bits;
+  } OpenLoopCommand_t;
+
+  typedef union {
+    uint32_t value32;
     GenericCommand_t generic;
     CtrlCommand_t ctrlCommand;
     RampCommand_t rampCommand;
+    OpenLoopCommand_t openLoopCommand;
   } Command_t;
 
   typedef union {
@@ -94,11 +108,14 @@ private:
 
   void checkChangedSpeedAccel(RampCommand_t changed);
 
+  void checkChangedOpenLoop(OpenLoopCommand_t changed);
+
   uint8_t _currByte;
   Payload_t _assembled;
   Command_t _command;
   Command_t _lastControlCommand;
   Command_t _lastRampCommand;
+  Command_t _lastOpenLoopCommand;
   CRC8 _crc8;
 };
 
@@ -109,8 +126,8 @@ void trainCommsOnActivateTrain() __attribute__((weak));
 void trainCommsOnDeactivateTrain() __attribute__((weak));
 void trainCommsOnActivateHeadlight() __attribute__((weak));
 void trainCommsOnDeactivateHeadlight() __attribute__((weak));
-void trainCommsOnTriggerFrontCoupler() __attribute__((weak));
-void trainCommsOnTriggerRearCoupler() __attribute__((weak));
+void trainCommsOnTriggerFrontCoupler(bool enable) __attribute__((weak));
+void trainCommsOnTriggerRearCoupler(bool enable) __attribute__((weak));
 void trainCommsOnTrace(Trace_t trace) __attribute__((weak));
 void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) __attribute__((weak));
 

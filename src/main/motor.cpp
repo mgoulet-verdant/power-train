@@ -1,5 +1,10 @@
 #include "motor.h"
 
+#define DIAG_PREFIX "Motor: "
+#define DIAG_LVL DIAG_LVL_INFO
+#define DIAG_BUFFER_MODE
+#include "diag.h"
+
 Motor::Motor(uint8_t pwmPin, uint8_t in1Pin, uint8_t in2Pin)
   : _pwmPin(pwmPin),
     _in1Pin(in1Pin),
@@ -30,11 +35,17 @@ void Motor::setDuty(int16_t dutyQ8) {
     absDuty = 255;
   }
   if (dutyQ8 > 0) {
+    DIAG_DEBUG("Setting direction: %d/%d = HIGH/LOW", _in1Pin, _in2Pin);
     digitalWrite(_in1Pin, HIGH);
     digitalWrite(_in2Pin, LOW);
   } else {
+    DIAG_DEBUG("Setting direction: %d/%d = LOW/HIGH", _in1Pin, _in2Pin);
     digitalWrite(_in1Pin, LOW);
     digitalWrite(_in2Pin, HIGH);
   }
+
+  digitalWrite(4, HIGH); // Enable the motor driver
+
+  DIAG_DEBUG("Set motor duty: %d on pin %d", absDuty, _pwmPin);
   analogWrite(_pwmPin, absDuty);
 }

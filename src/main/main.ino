@@ -4,6 +4,7 @@
 #include "ams5600.h"
 #include "bell.h"
 #include "controller_timer.h"
+#include "coupler.h"
 #include "engine_controller.h"
 #include "train_comms.h"
 #include "util.h"
@@ -12,7 +13,9 @@
 #define DIAG_LVL DIAG_LVL_INFO
 #include "diag.h"
 
-Bell bell(13, true);
+// Bell bell(13, true);
+Coupler frontCoupler(12, true);
+Coupler rearCoupler(11, true);
 
 constexpr int numBitsFor32768 = computeBits(32768);
 
@@ -27,9 +30,18 @@ void setup() {
   Ams5600Encoder::instance().init();
   EngineController::instance().init(Ams5600Encoder::instance());
   ControllerTimer::instance().init(EngineController::fastTickHandler, EngineController::slowTickHandler);
-  bell.begin(100, 400);
+  // bell.begin(100, 400);
+  frontCoupler.begin(500, 1500);
+  rearCoupler.begin(500, 1500);
 
-  PiController<BaseQ, KPQPAIR, QPAIR_KI, MinOutput, MaxOutput> piController;
+  // TODO: Create a driver for the headlight
+  pinMode(13, OUTPUT);
+
+  // TODO: Create a secondary encoder module
+  pinMode(3, INPUT_PULLUP);
+
+#if 0
+  PiController piController;
   int32_t result;
   for (int i = 0; i < 100; i++) {
     result = piController.compute(Q8(100), Q8(0));
@@ -37,23 +49,26 @@ void setup() {
   }
   while (1)
     ;
+#endif
 }
 
 void loop() {
 
 #if 1
   Comms.update();
-  bell.update();
+  // bell.update();
+  frontCoupler.update();
+  rearCoupler.update();
   processBufferedSerial();
 #endif // 1
 }
 
 void trainCommsOnActivateBell() {
-  bell.activate();
+  // bell.activate();
 }
 
 void trainCommsOnDeactivateBell() {
-  bell.deactivate();
+  // bell.deactivate();
 }
 
 void trainCommsOnActivateTrain() {
@@ -69,6 +84,33 @@ void trainCommsOnDeactivateTrain() {
 void trainCommsOnSpeedAccelCommand(int16_t speedRpsQ4, int16_t accelRpspsQ4) {
   DIAG_INFO("speedRpsQ4=0x%x, accelRpspsQ4=0x%x", speedRpsQ4, accelRpspsQ4);
   EngineController::instance().requestRamp(speedRpsQ4, accelRpspsQ4);
+}
+
+void trainCommsOnActivateHeadlight() {
+  DIAG_INFO("Activating the LED headlight");
+  digitalWrite(13, 1);
+}
+
+void trainCommsOnDeactivateHeadlight() {
+  DIAG_INFO("Deactivating the LED headlight");
+  digitalWrite(13, 0);
+}
+
+void trainCommsOnTriggerFrontCoupler(bool enable) {
+  DIAG_INFO("Triggering front coupler");
+  if (enable) {
+    frontCoupler.activate();
+  } else {
+    frontCoupler.deactivate();
+  }
+}
+void trainCommsOnTriggerRearCoupler(bool enable) {
+  DIAG_INFO("Triggering rear coupler");
+  if (enable) {
+    rearCoupler.activate();
+  } else {
+    rearCoupler.deactivate();
+  }
 }
 
 void trainCommsOnTrace(Trace_t trace) {

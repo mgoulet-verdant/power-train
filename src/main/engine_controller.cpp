@@ -12,16 +12,16 @@
 #include "util.h"
 
 // Motor pins
-#define IN1 6
-#define IN2 7
-#define ENA 5
-#define STANDBY 4
+#define DIR_IN1_PIN 6
+#define DIR_IN2_PIN 7
+#define MOTOR_PWM_PIN 5
+#define STANDBY_PIN 4
 
 static Timer_t diagnosticTimer;
 
 EngineController::EngineController()
   : _trajectory(),
-    _motor(ENA, IN1, IN2),
+    _motor(MOTOR_PWM_PIN, DIR_IN1_PIN, DIR_IN2_PIN),
     _commandRequest(0),
     _commandResponse(0),
     _enableRequest(false),
@@ -31,12 +31,18 @@ EngineController::EngineController()
     _accelRequestRpspsQ4(0),
     _accelResponseRpspsQ4(0),
     _trace(),
-    _tick(0) {
+    _tick(0),
+    _openLoopEnabled(false) {
   ControllerTimer::initTimer(diagnosticTimer);
 }
 
 void EngineController::init(Ams5600Encoder& encoder) {
   p_encoder = &encoder;
+
+  pinMode(STANDBY_PIN, OUTPUT);
+
+  // TODO: Let's design in an E-STOP feature
+  // digitalWrite(STANDBY_PIN, HIGH); // Enable the motor driver
 }
 
 void EngineController::fastTickHandler(uint8_t tickPhase) {
@@ -56,10 +62,12 @@ void EngineController::prepareForUpdate() {
 void EngineController::update() {
   getEncoder().update();
 
-  if (checkCommandRequest()) {
-    getTrajectory().update();
-    int32_t output = _piController.compute(getTrajectory().getCorrectedPosition(), getEncoder().getAccumulatedPositionRot());
-    _motor.setDuty((int16_t)output);
+  if (!_openLoopEnabled) {
+    if (checkCommandRequest()) {
+      getTrajectory().update();
+      int32_t output = _piController.compute(getTrajectory().getCorrectedPosition(), getEncoder().getAccumulatedPositionRot());
+      _motor.setDuty((int16_t)output);
+    }
   }
 
   if (ControllerTimer::schedule(diagnosticTimer, 50)) {
@@ -74,6 +82,7 @@ bool EngineController::checkCommandRequest() {
   if (_commandRequest != _commandResponse) {
     if (_enableRequest != _enableResponse) {
       if (_enableRequest) {
+        DIAG_INFO("Resetting controller");
         getEncoder().reset();
         getTrajectory().reset();
         enableDrive();
@@ -132,6 +141,19 @@ void EngineController::disableDrive() {
   DIAG_INFO("TODO: Disabling drive");
 }
 
+void EngineController::enableOpenLoop(int16_t motorCommand) {
+  DIAG_INFO("Enabling open loop mode: motorCommand=%d", motorCommand);
+  _openLoopEnabled = true;
+
+  _motor.setDuty(motorCommand);
+}
+
+void EngineController::disableOpenLoop() {
+  DIAG_INFO("Disabling open loop mode");
+  _openLoopEnabled = false;
+  _motor.setDuty(0);
+}
+
 void EngineController::doPlot() {
   if (_trace.value == 0) {
     return;
@@ -152,25 +174,30 @@ void EngineController::doPlot() {
   }
 
   if (_trace.bits.error) {
-    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 3);
+    DIAG_PLOT(",%ld", _piController.getError());
+  }
+
+  if (_trace.bits.integrator) {
+    DIAG_PLOT(",%ld", _piController.getIntegrator());
+  }
+
+  if (_trace.bits.saturation) {
+    DIAG_PLOT(",%d",
+              _piController.getSaturation() == PiController::Saturation::Positive   ? 1
+              : _piController.getSaturation() == PiController::Saturation::Negative ? -1
+                                                                                    : 0);
   }
 
   if (_trace.bits.trajectorySpeed) {
     DIAG_PLOT(",%ld", getTrajectory().getCurrentSpeedRptQ24());
   }
 
-  // TODO: These are all fake values
-  if (_trace.bits.position) {
-    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 1);
-  }
-  if (_trace.bits.integrator) {
-    DIAG_PLOT(",%ld", getTrajectory().getCorrectedPosition() >> 4);
-  }
-  if (_trace.bits.encoderAngle) {
-    DIAG_PLOT(",%d", getEncoder().getAbsAngle());
-  }
   if (_trace.bits.encoderSpeed) {
     DIAG_PLOT(",%d", getEncoder().getVelocity());
+  }
+
+  if (_trace.bits.encoderAngle) {
+    DIAG_PLOT(",%d", getEncoder().getAbsAngle());
   }
 
   DIAG_PLOT("\n");

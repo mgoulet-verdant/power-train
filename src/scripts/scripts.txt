@@ -1,0 +1,1 @@
+enable 1; trace 0x3f; ramp 10 10
